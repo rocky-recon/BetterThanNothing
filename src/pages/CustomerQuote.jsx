@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
+import Display from '../components/Display.jsx'
 import { TextField } from '../components/Field.jsx'
 import Paper from '../components/Paper.jsx'
+import SkipLink from '../components/SkipLink.jsx'
 import { approveQuote, viewQuote } from '../lib/customer-api.js'
 import { longDate, readDay } from '../lib/dates.js'
 import { formatCents } from '../lib/numbers.js'
@@ -81,52 +83,58 @@ export default function CustomerQuote({ token }) {
   )
   const readable = status === 'open' || status === 'approved'
   return (
-    <main ref={main} className="wrap">
-      {!quote && !failed && <p className="loading" role="status">Getting your quote…</p>}
-      {failed && (
-        <Message title="We couldn’t load your quote">
-          <p>{OFFLINE}</p>
-          <button type="button" className="button" onClick={load}>Try again</button>
-        </Message>
-      )}
-      {!failed && status === 'not_found' && (
-        <Message title="This link doesn’t work">
-          <p>Part of it may be missing. Open it again from the message your contractor sent, or ask them for a new one.</p>
-        </Message>
-      )}
-      {!failed && status === 'cancelled' && <Message title="This quote was replaced or canceled">{callMaker}</Message>}
-      {!failed && status === 'expired' && <Message title="This quote has expired">{callMaker}</Message>}
-      {!failed && status === 'locked' && (
-        <Message title="This quote is locked"><p>There were too many wrong codes.</p>{callMaker}</Message>
-      )}
-      {!failed && status === 'approved' && (
-        <section className="card good no-print">
-          <h1 tabIndex={-1}>You’re all set</h1>
-          <p>
-            {quote.approved_name} approved this quote on {longDate(new Date(quote.approved_at))}. {quote.business_name} will
-            contact you to pick a day{quote.deposit_cents > 0 && ' and arrange the deposit'}.
-          </p>
-          {quote.contact && <p>Questions? {quote.contact}</p>}
-        </section>
-      )}
-      {!failed && status === 'open' && (
-        <div className="stack no-print">
-          <h1 tabIndex={-1}>Your quote from {quote.business_name}</h1>
-          <p className="lead">Read it over, then approve it at the bottom.</p>
-        </div>
-      )}
-      {!failed && readable && (
-        <Paper
-          business={quote.business_name} contact={quote.contact} license={quote.license}
-          date={new Date(quote.sent_at)} goodUntil={readDay(quote.good_until)}
-          customer={quote.customer_name} address={quote.customer_address} lines={quote.work} notes={quote.notes}
-          totalCents={quote.total_cents} depositCents={quote.deposit_cents}
-        />
-      )}
-      {!failed && status === 'open' && <Approve token={token} quote={quote} onDone={load} />}
-      {!failed && readable && (
-        <button type="button" className="quiet no-print" onClick={() => window.print()}>Print or save a copy</button>
-      )}
-    </main>
+    <>
+      <SkipLink />
+      <header className="top no-print">
+        <div className="wrap top-row"><span className="brand">Better Than Nothing</span><Display /></div>
+      </header>
+      <main ref={main} className="wrap" tabIndex={-1}>
+        {!quote && !failed && <p className="loading" role="status">Getting your quote…</p>}
+        {failed && (
+          <Message title="We couldn’t load your quote">
+            <p>{OFFLINE}</p>
+            <button type="button" className="button" onClick={load}>Try again</button>
+          </Message>
+        )}
+        {!failed && status === 'not_found' && (
+          <Message title="This link doesn’t work">
+            <p>Part of it may be missing. Open it again from the message your contractor sent, or ask them for a new one.</p>
+          </Message>
+        )}
+        {!failed && status === 'cancelled' && <Message title="This quote was replaced or canceled">{callMaker}</Message>}
+        {!failed && status === 'expired' && <Message title="This quote has expired">{callMaker}</Message>}
+        {!failed && status === 'locked' && (
+          <Message title="This quote is locked"><p>There were too many wrong codes.</p>{callMaker}</Message>
+        )}
+        {!failed && status === 'approved' && (
+          <section className="card good no-print">
+            <h1 tabIndex={-1}>You’re all set</h1>
+            <p>
+              {quote.approved_name} approved this quote on {longDate(new Date(quote.approved_at))}. {quote.business_name} will
+              contact you to pick a day{quote.deposit_cents > 0 && ' and arrange the deposit'}.
+            </p>
+            {quote.contact && <p>Questions? {quote.contact}</p>}
+          </section>
+        )}
+        {!failed && status === 'open' && (
+          <div className="stack no-print">
+            <h1 tabIndex={-1}>Your quote from {quote.business_name}</h1>
+            <p className="lead">Read it over, then approve it at the bottom.</p>
+          </div>
+        )}
+        {!failed && readable && (
+          <Paper
+            business={quote.business_name} contact={quote.contact} license={quote.license}
+            date={new Date(quote.sent_at)} goodUntil={readDay(quote.good_until)}
+            customer={quote.customer_name} address={quote.customer_address} lines={quote.work} notes={quote.notes}
+            totalCents={quote.total_cents} depositCents={quote.deposit_cents}
+          />
+        )}
+        {!failed && status === 'open' && <Approve token={token} quote={quote} onDone={load} />}
+        {!failed && readable && (
+          <button type="button" className="quiet no-print" onClick={() => window.print()}>Print or save a copy</button>
+        )}
+      </main>
+    </>
   )
 }

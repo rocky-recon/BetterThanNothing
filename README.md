@@ -25,6 +25,12 @@ Next: picking a day, then paying the deposit (Stripe test mode first).
 - The deposit is limited to California's rule for home improvement: 10% or $1,000, whichever is less.
 - It produces an estimate, not a contract.
 
+## Accessibility
+The Display button (also on the customer's quote page) has the same choices as SLO Drip: device, dark, light or high
+contrast colors, three text sizes, easier-to-read text and reduced motion. Device settings are followed by default.
+There's a skip link, visible focus, labels on every field, 44px touch targets and no meaning carried by color alone.
+Printed estimates look the same whatever the settings.
+
 ## Privacy and security
 - No tracking and no outside files. The live page's Content-Security-Policy lets it talk only to its own database.
 - Signed out, rates stay in this browser and customer details clear when the tab closes. Signed in, customer details

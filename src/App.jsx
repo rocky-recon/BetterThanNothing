@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import Display from './components/Display.jsx'
 import Password from './components/Password.jsx'
 import SendQuote from './components/SendQuote.jsx'
+import SkipLink from './components/SkipLink.jsx'
 import * as api from './lib/api.js'
 import { workLines } from './lib/estimate.js'
 import { formatCents } from './lib/numbers.js'
@@ -192,12 +194,14 @@ export default function App() {
 
   return (
     <>
+      <SkipLink />
       <header className="top no-print">
         <div className="wrap">
           <div className="top-row">
             <a className="brand" href="#home">Better Than Nothing</a>
             {signedIn && saveStatus !== 'error' && <span className="hint">{saveStatus === 'saved' ? 'Saved' : 'Saving…'}</span>}
             {account === 'out' && view !== 'signin' && view !== 'home' && <a className="quiet" href="#signin">Sign in</a>}
+            <Display />
           </div>
           {view !== 'home' && view !== 'signin' && account !== 'checking' && (
             <nav aria-label="Main">
@@ -209,7 +213,7 @@ export default function App() {
         </div>
       </header>
 
-      <main ref={main} className="wrap">
+      <main ref={main} className="wrap" tabIndex={-1}>
         {account === 'checking' ? <p className="loading" role="status">Loading…</p> : (
           <>
             {signedIn && saveStatus === 'error' && (

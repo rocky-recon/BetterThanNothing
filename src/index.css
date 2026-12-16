@@ -1,31 +1,70 @@
 /* Built to be read on a phone, outdoors, by someone with paint on their hands:
    strong contrast, big targets, one column. The accent is painter's-tape blue. */
 :root {
-  color-scheme: light dark;
+  color-scheme: light;
   --page: #eef1f5; --card: #fff; --ink: #131a24; --soft: #4a5666; --line: #7a8797; --rule: #d3dae3;
   --tape: #0b4f9c; --on-tape: #fff; --note: #fff3c4; --note-ink: #3d2f00; --bad: #a81c1c;
+  --sans: system-ui, 'Segoe UI', Roboto, sans-serif;
 }
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-theme]) {
+    color-scheme: dark;
     --page: #10151c; --card: #1a212b; --ink: #f1f4f8; --soft: #b3bfcd; --line: #8593a5; --rule: #343f4d;
     --tape: #8cc2ff; --on-tape: #0b1622; --note: #3b3110; --note-ink: #ffe9a3; --bad: #ffa3a3;
   }
 }
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --page: #10151c; --card: #1a212b; --ink: #f1f4f8; --soft: #b3bfcd; --line: #8593a5; --rule: #343f4d;
+  --tape: #8cc2ff; --on-tape: #0b1622; --note: #3b3110; --note-ink: #ffe9a3; --bad: #ffa3a3;
+}
+/* High contrast: when the device asks for more contrast, or when chosen under Display. */
+@media (prefers-contrast: more) {
+  :root:not([data-theme]) {
+    color-scheme: dark;
+    --page: #000; --card: #000; --ink: #fff; --soft: #e6e6e6; --line: #fff; --rule: #fff;
+    --tape: #ffd23f; --on-tape: #000; --note: #ffd23f; --note-ink: #000; --bad: #ffb3b3;
+  }
+}
+:root[data-theme='contrast'] {
+  color-scheme: dark;
+  --page: #000; --card: #000; --ink: #fff; --soft: #e6e6e6; --line: #fff; --rule: #fff;
+  --tape: #ffd23f; --on-tape: #000; --note: #ffd23f; --note-ink: #000; --bad: #ffb3b3;
+}
+:root[data-text='large'] { font-size: 125%; }
+:root[data-text='xlarge'] { font-size: 143.75%; }
+/* Atkinson Hyperlegible is used only if it's already on the device. Nothing is downloaded. */
+:root[data-readable='true'] { --sans: 'Atkinson Hyperlegible', Verdana, Tahoma, sans-serif; }
+:root[data-readable='true'] body { line-height: 1.75; letter-spacing: 0.02em; word-spacing: 0.08em; }
+:root[data-readable='true'] h1 { letter-spacing: inherit; line-height: 1.35; }
+/* Nothing moves today. This keeps anything added later in line with the person's choice. */
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; animation: none !important; } }
+:root[data-motion='reduce'] :is(*, *::before, *::after) { transition: none !important; animation: none !important; }
 * { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; scroll-padding: 8rem 0 6rem; }
-body { margin: 0; background: var(--page); color: var(--ink); font: 1.0625rem/1.5 system-ui, 'Segoe UI', Roboto, sans-serif; }
+body { margin: 0; background: var(--page); color: var(--ink); font: 1.0625rem/1.5 var(--sans); }
 h1, h2, h3, p, ul, dl, dd { margin: 0; }
 h1 { font-size: 1.75rem; line-height: 1.15; letter-spacing: -0.015em; text-wrap: balance; }
 h2 { font-size: 1.25rem; line-height: 1.25; overflow-wrap: anywhere; }
-h1:focus, h2:focus { outline: none; }
+h1:focus, h2:focus, main:focus { outline: none; }
 a { color: var(--tape); }
 :focus-visible { outline: 3px solid var(--tape); outline-offset: 2px; }
 .wrap { width: min(100% - 2rem, 44rem); margin-inline: auto; }
 
 .top { position: sticky; top: 0; z-index: 1; background: var(--card); border-bottom: 1px solid var(--rule); }
 .brand { display: flex; align-items: center; min-height: 44px; width: fit-content; font-weight: 800; color: var(--ink); text-decoration: none; }
-.top-row { display: flex; justify-content: space-between; align-items: center; gap: 1rem; }
-nav { display: flex; justify-content: space-between; max-width: 26rem; }
+.skip { position: fixed; top: 0.5rem; left: 1rem; z-index: 3; }
+.skip:not(:focus) { transform: translateY(-200%); }
+.display { position: relative; margin-inline-start: auto; }
+.display-button { font: inherit; font-weight: 700; min-height: 44px; padding: 0.25rem 0.75rem; color: inherit; background: var(--card); border: 1px solid var(--line); border-radius: 6px; cursor: pointer; white-space: nowrap; }
+.display-panel { position: absolute; right: 0; top: calc(100% + 0.5rem); z-index: 2; width: min(22rem, 100vw - 2rem); max-height: calc(100dvh - 5rem); overflow-y: auto; display: grid; gap: 0.9rem; padding: 1rem; background: var(--card); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 12px 32px rgb(0 0 0 / 0.3); }
+.display-panel[hidden] { display: none; }
+.choices { display: flex; flex-wrap: wrap; gap: 0 1.25rem; }
+.choices label { display: flex; align-items: center; gap: 0.5rem; min-height: 44px; font-weight: 400; }
+/* With very large text the header takes a lot of the screen, so let it scroll away. */
+:root[data-text='xlarge'] .top { position: static; }
+.top-row { padding-block: 0.4rem; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 1rem; }
+nav { display: flex; flex-wrap: wrap; justify-content: space-between; max-width: 26rem; }
 nav a { min-height: 44px; display: flex; align-items: center; padding-inline: 0.25rem; color: var(--soft); text-decoration: none; font-weight: 600; border-bottom: 5px solid transparent; }
 nav a[aria-current] { color: var(--ink); border-color: var(--tape); }
 
@@ -44,7 +83,7 @@ legend { padding: 0; }
 .unit, .hint, .detail { color: var(--soft); font-weight: 400; }
 .hint, .detail { font-size: 0.9375rem; }
 input, select, textarea { font: inherit; color: inherit; background: var(--card); border: 1px solid var(--line); border-radius: 6px; }
-input:not([type='checkbox']), select, textarea { width: 100%; min-height: 48px; padding: 0.55rem 0.7rem; }
+input:not([type='checkbox'], [type='radio']), select, textarea { width: 100%; min-height: 48px; padding: 0.55rem 0.7rem; }
 ::placeholder { color: var(--soft); opacity: 1; }
 [aria-invalid] { border: 2px solid var(--bad); }
 .problem { color: var(--bad); font-size: 0.9375rem; font-weight: 600; }
@@ -55,7 +94,7 @@ details.card { display: block; padding-block: 0.4rem; }
 fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
 .checks { display: flex; flex-wrap: wrap; gap: 0 1.5rem; }
 .check { display: flex; align-items: center; gap: 0.6rem; min-height: 44px; }
-input[type='checkbox'] { width: 1.5rem; height: 1.5rem; flex: none; margin: 0; accent-color: var(--tape); }
+input:is([type='checkbox'], [type='radio']) { width: 1.5rem; height: 1.5rem; flex: none; margin: 0; accent-color: var(--tape); }
 
 .button, .quiet { font: inherit; font-weight: 700; min-height: 48px; cursor: pointer; border-radius: 6px; }
 .button { display: inline-flex; align-items: center; justify-content: center; padding: 0.6rem 1.2rem; background: var(--tape); color: var(--on-tape); border: 2px solid var(--tape); text-decoration: none; }
@@ -74,7 +113,7 @@ a.quiet { display: inline-flex; align-items: center; }
 .problem:empty { display: none; }
 .good { border-top: 5px solid var(--tape); }
 .link { overflow-wrap: anywhere; user-select: all; font-size: 0.9375rem; margin-block: 0.25rem 0.6rem; }
-.code { font-size: 2.25rem; font-weight: 800; letter-spacing: 0.15em; font-variant-numeric: tabular-nums; user-select: all; }
+.code { font-size: min(2.25rem, 11vw); font-weight: 800; letter-spacing: 0.1em; word-spacing: 0; font-variant-numeric: tabular-nums; user-select: all; }
 .card h3 { font-size: 1.0625rem; }
 .jobs { list-style: none; padding: 0; display: grid; gap: 0.75rem; }
 .jobs button { width: 100%; display: grid; gap: 0.15rem; text-align: left; font: inherit; color: inherit; cursor: pointer; background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 0.9rem 1.1rem; overflow-wrap: anywhere; }
@@ -89,6 +128,7 @@ a.quiet { display: inline-flex; align-items: center; }
 
 .lines > div { display: flex; justify-content: space-between; gap: 1rem; padding-block: 0.6rem; border-top: 1px solid var(--rule); }
 .lines > div:first-child { border-top: 0; }
+:root[data-text='xlarge'] .lines > div { flex-wrap: wrap; }
 .lines dd { font-variant-numeric: tabular-nums; white-space: nowrap; }
 .detail { display: block; }
 .lines .sum { font-weight: 700; border-top: 2px solid var(--ink); }
@@ -105,6 +145,9 @@ a.quiet { display: inline-flex; align-items: center; }
 .notes { white-space: pre-wrap; }
 .paper-total { break-inside: avoid; }
 .paper-total p { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; font-variant-numeric: tabular-nums; }
+/* Whole words only, and a big total drops to its own line instead of squeezing its label. */
+.paper-total p { overflow-wrap: break-word; }
+.paper-total p:has(strong) { flex-wrap: wrap; }
 .paper-total p > :last-child { white-space: nowrap; }
 .paper-total strong { font-size: 1.6rem; }
 .paper footer { font-size: 0.9375rem; color: #4a5666; }
@@ -113,7 +156,9 @@ a.quiet { display: inline-flex; align-items: center; }
 @media print {
   @page { margin: 0.75in; }
   .no-print { display: none !important; }
-  body { background: #fff; font-size: 11pt; }
+  /* Paper comes out the same whatever the person's display settings are. */
+  :root, :root[data-text] { font-size: 100%; }
+  body, :root[data-readable] body { background: #fff; font: 11pt/1.5 system-ui, 'Segoe UI', Roboto, sans-serif; letter-spacing: normal; word-spacing: normal; }
   .wrap { width: 100%; }
   main { display: block; padding: 0; }
   .paper { border: 0; padding: 0; }
