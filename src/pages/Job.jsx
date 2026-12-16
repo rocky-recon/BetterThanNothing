@@ -112,9 +112,10 @@ export default function Job({ job, setJob, onStartOver }) {
             onChange={(e) => change({ notes: e.target.value })}
           />
         </div>
-        <p className="hint">Customer details stay on this device and clear when you close this tab.</p>
+        <p className="hint">This job stays on this device and clears when you close this tab. Saved jobs are coming.</p>
       </section>
 
+      <a className="button secondary wide" href="#costs">See my costs (private)</a>
       <button type="button" className="quiet" onClick={onStartOver}>Clear and start a new job</button>
     </>
   )

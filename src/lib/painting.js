@@ -41,7 +41,7 @@ export const RATE_GROUPS = [
     title: 'Labor',
     fields: {
       laborPerHour: { label: 'Labor, per hour', unit: '$', min: 1, max: 500, sample: '55' },
-      wallSpeed: { label: 'Walls, one coat', unit: 'sq ft / hr', min: 10, max: 2000, sample: '150' },
+      wallSpeed: { label: 'Wall you can paint in an hour, one coat', unit: 'sq ft', min: 10, max: 2000, sample: '150' },
       ceilingSpeed: { label: 'Ceilings, one coat', unit: 'sq ft / hr', min: 10, max: 2000, sample: '120' },
       trimSpeed: { label: 'Trim, one coat', unit: 'ft / hr', min: 5, max: 1000, sample: '60' },
       roomSetup: { label: 'Set up and clean up, per room', unit: 'hr', min: 0, max: 40, sample: '1' },
@@ -77,6 +77,8 @@ export const RATE_GROUPS = [
   },
 ]
 export const RATE_FIELDS = Object.assign({}, ...RATE_GROUPS.map((g) => g.fields))
+/** Asked first. The rest sit under More settings. */
+export const MAIN_RATES = ['laborPerHour', 'wallSpeed', 'wallPaint', 'profit', 'minimum']
 export const sampleRates = () =>
   Object.fromEntries(Object.entries(RATE_FIELDS).map(([key, f]) => [key, f.sample]))
 

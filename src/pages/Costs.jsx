@@ -18,11 +18,11 @@ function Lines({ title, lines, total }) {
   )
 }
 
-export default function Price({ price }) {
+export default function Costs({ price }) {
   return (
     <>
-      <h1 tabIndex={-1}>How the price adds up</h1>
-      <p className="lead">Just for you. The customer’s estimate shows the work and the total, not your costs or profit.</p>
+      <h1 tabIndex={-1}>My costs and profit</h1>
+      <p className="lead">Keep this screen to yourself. The customer’s estimate shows only the work, the total and the deposit.</p>
       {!price.ok ? <Problems price={price} /> : (
         <>
           <Lines title="Labor" lines={price.labor} total={price.laborCents} />
@@ -44,9 +44,9 @@ export default function Price({ price }) {
             Walls leave out 21 sq ft per door and 15 sq ft per window. Trim means baseboards plus door and window
             frames. Doors themselves aren’t included.
           </p>
-          <a className="button wide" href="#estimate">Make the estimate</a>
         </>
       )}
+      <a className="button secondary wide" href="#job">Back to the job</a>
     </>
   )
 }

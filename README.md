@@ -4,11 +4,15 @@ Painting estimates from a phone. Measure each room, see exactly how the price ad
 estimate or save it as a PDF. Built with React and Vite. Interior painting is the first trade.
 
 ## How it works
-1. **My rates:** the painter enters their own labor rate, speeds, paint prices and markup. The app starts with
-   made-up sample rates and stamps every estimate "sample only" until the painter confirms their own.
+1. **My rates:** five main numbers first, with the rest under More settings. The app starts with made-up sample
+   rates and stamps every estimate "sample only" until the painter confirms their own.
 2. **Job:** room sizes, doors, windows, coats, surfaces and condition.
-3. **Price:** every line shows the sum behind it. Only the painter sees this page.
-4. **Estimate:** what the customer gets: the work, the total, the deposit and the date it's good until.
+3. **Estimate:** what the customer gets: the work, the total, the deposit and the date it's good until.
+4. **My costs:** the sum behind every line. It's private, so it's linked from the Job page, not the menu.
+
+## Status
+The database is being built. Next: contractor sign-in and saved jobs, then a private customer link to approve the
+quote, pick a day and pay the deposit. Until then the app holds one job at a time, in the browser.
 
 ## Pricing rules
 - All money is whole cents. Hours round up to a quarter hour; paint rounds up to whole gallons for the whole job.

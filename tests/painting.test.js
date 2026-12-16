@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { DEPOSIT_CAP_CENTS, newRoom, priceJob, sampleRates } from '../src/lib/painting.js'
+import { DEPOSIT_CAP_CENTS, MAIN_RATES, RATE_FIELDS, newRoom, priceJob, sampleRates } from '../src/lib/painting.js'
 import { ceilQuarter, parseNumber } from '../src/lib/numbers.js'
 
 const room = (changes = {}) => ({ ...newRoom(1), length: '12', width: '10', ...changes })
@@ -74,6 +74,11 @@ test('gives no price when anything is missing or impossible', () => {
     assert.ok(price.jobProblems.length > 0)
   }
   assert.equal(priceJob([room()], rates({ laborPerHour: 'abc' })).rateProblems.length, 1)
+})
+
+test('the main rates are real fields, each listed once', () => {
+  assert.equal(new Set(MAIN_RATES).size, 5)
+  for (const key of MAIN_RATES) assert.ok(Object.hasOwn(RATE_FIELDS, key))
 })
 
 test('reads numbers the way people type them', () => {

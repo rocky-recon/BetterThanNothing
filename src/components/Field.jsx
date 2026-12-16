@@ -1,7 +1,7 @@
 import { useId } from 'react'
 import { parseNumber } from '../lib/numbers.js'
 
-/** A number box. An empty box stays quiet here; the Price page lists what's missing. */
+/** A number box. An empty box stays quiet here; the Estimate page lists what's missing. */
 export function NumberField({ field, value, onChange }) {
   const id = useId()
   const { error, blank } = parseNumber(value, field)

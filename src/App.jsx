@@ -1,16 +1,19 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import Home from './pages/Home.jsx'
 import Job from './pages/Job.jsx'
-import Price from './pages/Price.jsx'
+import Costs from './pages/Costs.jsx'
 import Estimate from './pages/Estimate.jsx'
 import Rates from './pages/Rates.jsx'
 import { formatCents } from './lib/numbers.js'
 import { priceJob } from './lib/painting.js'
 import { cleanJob, loadJob, loadSetup, saveJob, saveSetup, storageWorks } from './lib/storage.js'
 
-const PAGES = { job: 'Job', price: 'Price', estimate: 'Estimate', rates: 'My rates' }
+const PAGES = { home: 'Home', rates: 'My rates', job: 'Job', estimate: 'Estimate', costs: 'My costs' }
+// Costs stays out of the menu: the painter often shows this screen to the customer.
+const MENU = ['rates', 'job', 'estimate']
 const readPage = () => {
   const page = window.location.hash.slice(1)
-  return Object.hasOwn(PAGES, page) ? page : 'job'
+  return Object.hasOwn(PAGES, page) ? page : 'home'
 }
 
 export default function App() {
@@ -56,12 +59,14 @@ export default function App() {
     <>
       <header className="top no-print">
         <div className="wrap">
-          <p className="brand">Better Than Nothing</p>
-          <nav aria-label="Main">
-            {Object.entries(PAGES).map(([key, label]) => (
-              <a key={key} href={`#${key}`} aria-current={page === key ? 'page' : undefined}>{label}</a>
-            ))}
-          </nav>
+          <a className="brand" href="#home">Better Than Nothing</a>
+          {page !== 'home' && (
+            <nav aria-label="Main">
+              {MENU.map((key) => (
+                <a key={key} href={`#${key}`} aria-current={page === key ? 'page' : undefined}>{PAGES[key]}</a>
+              ))}
+            </nav>
+          )}
         </div>
       </header>
 
@@ -71,13 +76,14 @@ export default function App() {
             This browser isn’t saving your work. It will be lost if you close or reload this page.
           </p>
         )}
-        {!setup.ratesAreMine && page !== 'rates' && (
+        {!setup.ratesAreMine && page !== 'rates' && page !== 'home' && (
           <p className="notice no-print">
             These prices use sample rates, not yours. <a href="#rates">Enter your rates</a>
           </p>
         )}
+        {page === 'home' && <Home ratesAreMine={setup.ratesAreMine} />}
         {page === 'job' && <Job job={job} setJob={setJob} onStartOver={startOver} />}
-        {page === 'price' && <Price price={price} />}
+        {page === 'costs' && <Costs price={price} />}
         {page === 'estimate' && <Estimate job={job} setup={setup} price={price} />}
         {page === 'rates' && <Rates setup={setup} setSetup={setSetup} />}
       </main>
@@ -86,7 +92,7 @@ export default function App() {
         <div className="total-bar no-print">
           <div className="wrap">
             <p>Job price <strong>{status}</strong></p>
-            <a className="button" href="#price">See the price</a>
+            <a className="button" href="#estimate">See the estimate</a>
           </div>
         </div>
       )}
