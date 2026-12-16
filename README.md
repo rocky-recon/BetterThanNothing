@@ -30,6 +30,14 @@ quote, pick a day and pay the deposit. Until then the app holds one job at a tim
 - On GitHub Pages, every project under the same username shares one browser storage area. Before this app holds
   saved customers or photos, it should move to its own domain.
 
+## Database (written and tested, not connected to the app yet)
+`supabase/migrations` holds the Postgres tables and rules for saved jobs and customer links.
+- An account alone gives no access: the project owner adds each contractor. Contractors see only their own rows.
+- Customers need no account. Their link carries a random token, and only its hash is stored. Approving also takes a
+  6-digit code the contractor gives them separately; five wrong tries lock the quote.
+- A sent quote is a frozen copy with no costs, rates or profit in it. An approved quote can't be changed or replaced.
+- `tests/database.test.js` runs all of this in a real Postgres and tries to break in.
+
 ## Run it
 Needs Node 24 or newer.
 
