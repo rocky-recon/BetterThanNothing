@@ -24,6 +24,7 @@ a { color: var(--tape); }
 
 .top { position: sticky; top: 0; z-index: 1; background: var(--card); border-bottom: 1px solid var(--rule); }
 .brand { display: flex; align-items: center; min-height: 44px; width: fit-content; font-weight: 800; color: var(--ink); text-decoration: none; }
+.top-row { display: flex; justify-content: space-between; align-items: center; gap: 1rem; }
 nav { display: flex; justify-content: space-between; max-width: 26rem; }
 nav a { min-height: 44px; display: flex; align-items: center; padding-inline: 0.25rem; color: var(--soft); text-decoration: none; font-weight: 600; border-bottom: 5px solid transparent; }
 nav a[aria-current] { color: var(--ink); border-color: var(--tape); }
@@ -43,7 +44,7 @@ legend { padding: 0; }
 .unit, .hint, .detail { color: var(--soft); font-weight: 400; }
 .hint, .detail { font-size: 0.9375rem; }
 input, select, textarea { font: inherit; color: inherit; background: var(--card); border: 1px solid var(--line); border-radius: 6px; }
-input[type='text'], select, textarea { width: 100%; min-height: 48px; padding: 0.55rem 0.7rem; }
+input:not([type='checkbox']), select, textarea { width: 100%; min-height: 48px; padding: 0.55rem 0.7rem; }
 ::placeholder { color: var(--soft); opacity: 1; }
 [aria-invalid] { border: 2px solid var(--bad); }
 .problem { color: var(--bad); font-size: 0.9375rem; font-weight: 600; }
@@ -66,6 +67,20 @@ a.quiet { display: inline-flex; align-items: center; }
 .notice { background: var(--note); color: var(--note-ink); padding: 0.75rem 0.9rem; border-radius: 6px; }
 .notice h2 { font-size: 1.0625rem; margin-bottom: 0.25rem; }
 .notice a { color: inherit; font-weight: 700; }
+
+.loading { padding-block: 2rem; }
+.actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1.25rem; }
+.notice .quiet { color: inherit; }
+.problem:empty { display: none; }
+.good { border-top: 5px solid var(--tape); }
+.link { overflow-wrap: anywhere; user-select: all; font-size: 0.9375rem; margin-block: 0.25rem 0.6rem; }
+.code { font-size: 2.25rem; font-weight: 800; letter-spacing: 0.15em; font-variant-numeric: tabular-nums; user-select: all; }
+.card h3 { font-size: 1.0625rem; }
+.jobs { list-style: none; padding: 0; display: grid; gap: 0.75rem; }
+.jobs button { width: 100%; display: grid; gap: 0.15rem; text-align: left; font: inherit; color: inherit; cursor: pointer; background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 0.9rem 1.1rem; overflow-wrap: anywhere; }
+.jobs strong { font-size: 1.125rem; }
+.jobs .status { color: var(--soft); font-weight: 600; }
+.jobs .approved { color: var(--tape); }
 
 .total-bar { position: fixed; inset: auto 0 0; background: var(--card); border-top: 1px solid var(--rule); padding-block: 0.6rem calc(0.6rem + env(safe-area-inset-bottom)); }
 .total-bar .wrap { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }

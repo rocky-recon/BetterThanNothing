@@ -1,15 +1,16 @@
 import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
+import { API_URL } from './src/config.js'
 
-// Content-Security-Policy for the production build. connect-src 'none' means the browser itself
-// blocks this page from sending anything anywhere, which backs up the "stays on this device" promise.
+// Content-Security-Policy for the production build. connect-src lists our own database and nothing
+// else, so the browser itself blocks this page from sending data anywhere else.
 // The dev server is left alone because hot reload needs inline scripts and a socket.
 const CSP = [
   "default-src 'none'",
   "script-src 'self'",
   "style-src 'self'",
   "img-src 'self' data:",
-  "connect-src 'none'",
+  `connect-src ${new URL(process.env.VITE_SUPABASE_URL ?? API_URL).origin}`,
   "object-src 'none'",
   "base-uri 'none'",
   "form-action 'none'",

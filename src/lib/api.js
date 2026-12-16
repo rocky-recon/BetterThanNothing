@@ -1,0 +1,64 @@
+import { createClient } from '@supabase/supabase-js'
+import { API_KEY, API_URL } from '../config.js'
+import { jobToRow, setupToRow } from './records.js'
+import { storageWorks } from './storage.js'
+
+// Contractor side only. The customer's page uses lib/customer-api.js and never loads this.
+//
+// The sign-in is kept per tab (sessionStorage). Every project on rocky-recon.github.io shares one
+// localStorage, so a sign-in kept there could be read by a problem in any of those pages.
+const canStore = storageWorks()
+const supabase = createClient(API_URL, API_KEY, {
+  auth: { storage: canStore ? window.sessionStorage : undefined, persistSession: canStore, detectSessionInUrl: false },
+})
+
+const OFFLINE = 'That didn’t go through. Check your connection and try again.'
+function unwrap({ data, error }) {
+  if (!error) return data
+  // P0001 is a message our own database functions wrote for people to read.
+  throw new Error(error.code === 'P0001' ? `${error.message}.` : OFFLINE)
+}
+
+export async function signIn(email, password) {
+  const { error } = await supabase.auth.signInWithPassword({ email, password })
+  if (error) throw new Error(error.status === 400 ? 'That email and password don’t match.' : OFFLINE)
+}
+export const signOut = () => supabase.auth.signOut({ scope: 'local' })
+export const hasSession = async () => Boolean((await supabase.auth.getSession()).data.session)
+export function onSignedOut(callback) {
+  const { data } = supabase.auth.onAuthStateChange((event) => { if (event === 'SIGNED_OUT') callback() })
+  return () => data.subscription.unsubscribe()
+}
+export async function changePassword(password) {
+  const { error } = await supabase.auth.updateUser({ password })
+  if (error) throw new Error(error.status === 422 ? 'Pick a different, stronger password.' : OFFLINE)
+}
+
+/** This person's contractor record, or null if they were never added. */
+export const getContractor = async () => unwrap(await supabase.from('contractors').select('*').maybeSingle())
+
+const mustChangeOne = (rows) => { if (rows.length !== 1) throw new Error(OFFLINE) }
+export async function saveSetupRow(setup) {
+  const id = (await supabase.auth.getSession()).data.session?.user.id
+  mustChangeOne(unwrap(await supabase.from('contractors').update(setupToRow(setup)).eq('id', id).select('id')))
+}
+export const listJobs = async () =>
+  unwrap(await supabase.from('job_list').select('*').order('updated_at', { ascending: false }).limit(200))
+export const getJob = async (id) => unwrap(await supabase.from('jobs').select('*').eq('id', id).maybeSingle())
+export const addJob = async (job) => unwrap(await supabase.from('jobs').insert(jobToRow(job)).select('id').single()).id
+export async function saveJobRow(id, job) {
+  mustChangeOne(unwrap(await supabase.from('jobs').update(jobToRow(job)).eq('id', id).select('id')))
+}
+export async function deleteJob(id) {
+  const rows = unwrap(await supabase.from('jobs').delete().eq('id', id).select('id'))
+  if (rows.length !== 1) throw new Error('Approved jobs are kept as a record, so this one can’t be deleted.')
+}
+
+export const getQuote = async (jobId) => unwrap(await supabase.from('quotes')
+  .select('id, total_cents, sent_at, good_until, approved_at, approved_name, wrong_codes')
+  .eq('job_id', jobId).is('cancelled_at', null).maybeSingle())
+export const sendQuote = async (jobId, { work, totalCents, depositCents, validDays }) =>
+  unwrap(await supabase.rpc('send_quote', {
+    p_job: jobId, p_work: work, p_total_cents: totalCents, p_deposit_cents: depositCents, p_valid_days: validDays,
+  }).single())
+export const cancelQuote = async (id) => unwrap(await supabase.rpc('cancel_quote', { p_quote: id }))

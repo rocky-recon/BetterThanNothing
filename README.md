@@ -10,9 +10,12 @@ estimate or save it as a PDF. Built with React and Vite. Interior painting is th
 3. **Estimate:** what the customer gets: the work, the total, the deposit and the date it's good until.
 4. **My costs:** the sum behind every line. It's private, so it's linked from the Job page, not the menu.
 
+## Two ways in
+- **Contractors** sign in to save jobs and send quotes. Without an account they can still price one job and print it.
+- **Customers** open a private link, read the quote and approve it with a 6-digit code. No account needed.
+
 ## Status
-The database is being built. Next: contractor sign-in and saved jobs, then a private customer link to approve the
-quote, pick a day and pay the deposit. Until then the app holds one job at a time, in the browser.
+Next: picking a day, then paying the deposit (Stripe test mode first).
 
 ## Pricing rules
 - All money is whole cents. Hours round up to a quarter hour; paint rounds up to whole gallons for the whole job.
@@ -23,14 +26,15 @@ quote, pick a day and pay the deposit. Until then the app holds one job at a tim
 - It produces an estimate, not a contract.
 
 ## Privacy and security
-- No accounts, no tracking, no outside files. The live page's Content-Security-Policy blocks all network calls
-  from the app (`connect-src 'none'`).
-- Rates and business details stay in this browser. Customer details clear when the tab closes.
+- No tracking and no outside files. The live page's Content-Security-Policy lets it talk only to its own database.
+- Signed out, rates stay in this browser and customer details clear when the tab closes. Signed in, customer details
+  are never written to the browser.
+- The sign-in lasts only as long as the tab. Every project under the same github.io name shares one storage area, so
+  a longer sign-in should wait until this app has its own domain.
 - Saved data is size-capped and checked field by field when it's read back.
-- On GitHub Pages, every project under the same username shares one browser storage area. Before this app holds
-  saved customers or photos, it should move to its own domain.
+- The page refuses to run inside another site's frame.
 
-## Database (written and tested, not connected to the app yet)
+## Database
 `supabase/migrations` holds the Postgres tables and rules for saved jobs and customer links.
 - An account alone gives no access: the project owner adds each contractor. Contractors see only their own rows.
 - Customers need no account. Their link carries a random token, and only its hash is stored. Approving also takes a

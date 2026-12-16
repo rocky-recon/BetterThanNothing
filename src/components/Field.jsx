@@ -27,7 +27,7 @@ export function TextField({ field, value, onChange, placeholder }) {
     <div className="field">
       <label htmlFor={id}>{field.label}</label>
       <input
-        id={id} type="text" maxLength={field.max} autoComplete={field.autoComplete ?? 'off'}
+        id={id} type={field.type ?? 'text'} inputMode={field.inputMode} maxLength={field.max} autoComplete={field.autoComplete ?? 'off'}
         placeholder={placeholder} value={value} onChange={(e) => onChange(e.target.value)}
       />
     </div>

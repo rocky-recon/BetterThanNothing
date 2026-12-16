@@ -8,7 +8,7 @@ const moreGroups = RATE_GROUPS.map(({ title, fields }) => ({
   title, keys: Object.keys(fields).filter((key) => !MAIN_RATES.includes(key)),
 }))
 
-export default function Rates({ setup, setSetup }) {
+export default function Rates({ setup, setSetup, signedIn, children }) {
   // Never hide a number that's stopping the price.
   const [moreOpen, setMoreOpen] = useState(() =>
     moreGroups.some((g) => g.keys.some((key) => parseNumber(setup.rates[key], RATE_FIELDS[key]).error)))
@@ -26,7 +26,7 @@ export default function Rates({ setup, setSetup }) {
     <>
       <h1 tabIndex={-1}>My rates</h1>
       <p className="lead">
-        These are made-up samples until you change them. Everything saves on this device as you type.
+        These are made-up samples until you change them. Everything saves {signedIn ? 'to your account' : 'on this device'} as you type.
       </p>
       <section className="card">
         <h2>The five that matter most</h2>
@@ -57,8 +57,9 @@ export default function Rates({ setup, setSetup }) {
         </label>
         <p className="hint">Until you tick this, estimates are marked “sample only”.</p>
       </section>
-      <a className="button wide" href="#job">Next: measure the job</a>
+      <a className="button wide" href={signedIn ? '#jobs' : '#job'}>{signedIn ? 'Back to my jobs' : 'Next: measure the job'}</a>
       <button type="button" className="quiet" onClick={reset}>Go back to sample rates</button>
+      {children}
     </>
   )
 }

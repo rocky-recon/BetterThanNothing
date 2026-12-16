@@ -7,6 +7,7 @@ import { CONDITIONS, RATE_FIELDS, ROOM_FIELDS, SURFACES, newRoom, sampleRates } 
 // Whatever comes back is treated as untrusted: size-capped, then copied field by field.
 const SETUP_KEY = 'better-than-nothing:setup:v1'
 const JOB_KEY = 'better-than-nothing:job:v1'
+const OPEN_KEY = 'better-than-nothing:open-job:v1'
 const MAX_SAVED = 100_000
 export const MAX_ROOMS = 40
 
@@ -100,4 +101,8 @@ export function storageWorks() {
 export const loadSetup = () => load(local, SETUP_KEY, cleanSetup)
 export const saveSetup = (setup) => save(local, SETUP_KEY, setup)
 export const loadJob = () => load(session, JOB_KEY, cleanJob)
+// Just the id, so a reload comes back to the same job. The job itself stays in the account.
+export const loadOpenJob = () =>
+  load(session, OPEN_KEY, (id) => (typeof id === 'string' && /^[0-9a-f-]{36}$/.test(id) ? id : null))
+export const saveOpenJob = (id) => save(session, OPEN_KEY, id)
 export const saveJob = (job) => save(session, JOB_KEY, job)

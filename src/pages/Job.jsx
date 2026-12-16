@@ -40,7 +40,7 @@ function Room({ room, index, onChange, onRemove }) {
   )
 }
 
-export default function Job({ job, setJob, onStartOver }) {
+export default function Job({ job, setJob, signedIn, onClear }) {
   const notesId = useId()
   const roomList = useRef(null)
   const addButton = useRef(null)
@@ -112,11 +112,13 @@ export default function Job({ job, setJob, onStartOver }) {
             onChange={(e) => change({ notes: e.target.value })}
           />
         </div>
-        <p className="hint">This job stays on this device and clears when you close this tab. Saved jobs are coming.</p>
+        <p className="hint">{signedIn
+            ? 'This job saves to your account as you type.'
+            : 'This job stays on this device and clears when you close this tab. Sign in to keep your jobs.'}</p>
       </section>
 
       <a className="button secondary wide" href="#costs">See my costs (private)</a>
-      <button type="button" className="quiet" onClick={onStartOver}>Clear and start a new job</button>
+      <button type="button" className="quiet" onClick={onClear}>{signedIn ? 'Delete this job' : 'Clear and start a new job'}</button>
     </>
   )
 }
