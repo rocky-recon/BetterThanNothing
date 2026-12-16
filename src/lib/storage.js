@@ -1,0 +1,103 @@
+import { CONDITIONS, RATE_FIELDS, ROOM_FIELDS, SURFACES, newRoom, sampleRates } from './painting.js'
+
+// Two separate places, on purpose:
+// - The painter's business details and rates stay on the device (localStorage).
+// - The customer's details last only until the tab closes (sessionStorage), so a lost or
+//   borrowed phone doesn't hold a pile of customers' names and addresses.
+// Whatever comes back is treated as untrusted: size-capped, then copied field by field.
+const SETUP_KEY = 'better-than-nothing:setup:v1'
+const JOB_KEY = 'better-than-nothing:job:v1'
+const MAX_SAVED = 100_000
+export const MAX_ROOMS = 40
+
+export const BUSINESS_FIELDS = {
+  name: { label: 'Business name', max: 80, autoComplete: 'organization' },
+  contact: { label: 'Phone or email', max: 80 },
+  license: { label: 'Contractor license number', max: 30 },
+}
+export const CUSTOMER_FIELDS = {
+  name: { label: 'Customer name', max: 80 },
+  address: { label: 'Job address', max: 160 },
+}
+export const NOTES_MAX = 600
+export const HOME_AGES = { '': 'Choose one', after: '1978 or later', before: 'Before 1978', unsure: 'Not sure' }
+
+const text = (value, max, fallback = '') => (typeof value === 'string' ? value.slice(0, max) : fallback)
+const object = (value) => (value && typeof value === 'object' && !Array.isArray(value) ? value : {})
+const pick = (fields, saved) =>
+  Object.fromEntries(Object.entries(fields).map(([key, f]) => [key, text(object(saved)[key], f.max)]))
+const oneOf = (options, value, fallback) => (Object.hasOwn(options, value) ? value : fallback)
+
+export function cleanSetup(saved) {
+  const { business, rates, ratesAreMine } = object(saved)
+  const samples = sampleRates()
+  return {
+    business: pick(BUSINESS_FIELDS, business),
+    rates: Object.fromEntries(
+      Object.keys(RATE_FIELDS).map((key) => [key, text(object(rates)[key], 12, samples[key])]),
+    ),
+    ratesAreMine: ratesAreMine === true,
+  }
+}
+
+export function cleanJob(saved) {
+  const { customer, homeAge, notes, rooms } = object(saved)
+  const list = Array.isArray(rooms) ? rooms.slice(0, MAX_ROOMS) : [{}]
+  return {
+    customer: pick(CUSTOMER_FIELDS, customer),
+    homeAge: oneOf(HOME_AGES, homeAge, ''),
+    notes: text(notes, NOTES_MAX),
+    rooms: list.map((item, i) => {
+      const blank = newRoom(i + 1)
+      const room = object(item)
+      return {
+        ...blank,
+        name: text(room.name, 60),
+        ...Object.fromEntries(Object.keys(ROOM_FIELDS).map((k) => [k, text(room[k], 12, blank[k])])),
+        ...Object.fromEntries(
+          Object.keys(SURFACES).map((k) => [k, typeof room[k] === 'boolean' ? room[k] : blank[k]]),
+        ),
+        condition: oneOf(CONDITIONS, room.condition, blank.condition),
+      }
+    }),
+  }
+}
+
+function load(getStore, key, clean) {
+  try {
+    const raw = getStore().getItem(key)
+    return clean(raw && raw.length <= MAX_SAVED ? JSON.parse(raw) : null)
+  } catch {
+    return clean(null) // storage blocked or damaged: start fresh
+  }
+}
+
+function save(getStore, key, value) {
+  try {
+    getStore().setItem(key, JSON.stringify(value))
+  } catch {
+    // Blocked or full. storageWorks() has already warned the user.
+  }
+}
+
+// Passed as functions because just touching window.localStorage can throw when storage is blocked.
+const local = () => window.localStorage
+const session = () => window.sessionStorage
+
+/** Some private-browsing modes block storage. Find out up front so we can say so. */
+export function storageWorks() {
+  try {
+    for (const store of [local(), session()]) {
+      store.setItem('better-than-nothing:test', '1')
+      store.removeItem('better-than-nothing:test')
+    }
+    return true
+  } catch {
+    return false
+  }
+}
+
+export const loadSetup = () => load(local, SETUP_KEY, cleanSetup)
+export const saveSetup = (setup) => save(local, SETUP_KEY, setup)
+export const loadJob = () => load(session, JOB_KEY, cleanJob)
+export const saveJob = (job) => save(session, JOB_KEY, job)
