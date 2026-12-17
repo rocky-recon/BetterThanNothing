@@ -46,8 +46,11 @@ const as = (sub, sql, params = []) => db.transaction(async (tx) => {
   await tx.exec(`set local role ${sub ? 'authenticated' : 'anon'}`)
   return (await tx.query(sql, params)).rows
 })
-const addJob = async (who = PAT) =>
-  (await as(who, `insert into public.jobs (customer_name, notes) values ('Sam', 'Mind the cat') returning id`))[0].id
+const save = async (who, id, job) =>
+  (await as(who, `select public.save_job($1, $2) as id`, [id, JSON.stringify(job)]))[0].id
+const addJob = (who = PAT) => save(who, null, { customer_name: 'Sam', notes: 'Mind the cat' })
+const rows = async (table, job) => (await db.query(`select * from public.${table} where job_id = $1 order by id`, [job])).rows
+const HOME = { customer_name: 'Sam', street: '12 Main St', city: 'Paso Robles', state: 'CA', zip: '93446' }
 const WORK = [{ title: 'Hall', work: 'Paint walls, 2 coats', size: '316 sq ft' }]
 const send = async (who, job, { work = WORK, total = 58500, deposit = 5850, days = 30 } = {}) =>
   (await as(who, `select * from public.send_quote($1, $2, $3, $4, $5)`, [job, JSON.stringify(work), total, deposit, days]))[0]
@@ -90,7 +93,7 @@ test('costs can’t be slipped into the work list', async () => {
 test('one painter can’t see, change, send or cancel another’s work', async () => {
   const job = await addJob()
   const { quote_id } = await send(PAT, job)
-  for (const table of ['jobs', 'job_list']) assert.equal((await as(LEE, `select * from public.${table}`)).length, 0)
+  for (const table of ['jobs', 'job_list', 'my_records', 'customer_contacts', 'customer_addresses']) assert.equal((await as(LEE, `select * from public.${table}`)).length, 0)
   assert.equal((await as(LEE, `select id from public.quotes`)).length, 0)
   assert.equal((await as(LEE, `select * from public.contractors`)).length, 1)
   assert.equal((await as(LEE, `update public.jobs set notes = 'x' returning id`)).length, 0)
@@ -111,10 +114,12 @@ test('an account that was never added can do nothing', async () => {
 test('visitors can’t reach tables or painter functions, and hashes are hidden from painters', async () => {
   const job = await addJob()
   await send(PAT, job)
-  for (const t of ['contractors', 'jobs', 'quotes', 'job_list', 'booked_days', 'holidays', 'regions']) {
+  for (const t of ['contractors', 'jobs', 'quotes', 'job_list', 'booked_days', 'holidays', 'regions',
+    'customer_contacts', 'customer_addresses', 'my_records']) {
     await assert.rejects(as(null, `select * from public.${t}`), /permission denied/)
   }
   await assert.rejects(send(null, job), /permission denied/)
+  await assert.rejects(save(null, job, HOME), /permission denied/)
   await assert.rejects(as(null, `select public.cancel_quote('${job}')`), /permission denied/)
   await assert.rejects(as(PAT, `select code_hash from public.quotes`), /permission denied/)
   await assert.rejects(as(PAT, `select token_hash from public.quotes`), /permission denied/)
@@ -168,7 +173,7 @@ test('an approved quote is final', async () => {
   const job = await addJob()
   const { token, code, quote_id } = await send(PAT, job)
   await approve(token, code)
-  await as(PAT, `update public.jobs set customer_name = 'Changed', notes = 'Changed' where id = $1`, [job])
+  await save(PAT, job, { customer_name: 'Changed', street: '9 New St', notes: 'Changed' })
   await as(PAT, `update public.contractors set business_name = 'Changed'`)
   const quote = await view(token)
   assert.deepEqual([quote.customer_name, quote.notes, quote.business_name], ['Sam', 'Mind the cat', 'Pat Painting'])
@@ -183,7 +188,7 @@ test('won’t send with sample rates, missing names or a deposit over the limit'
     await assert.rejects(send(PAT, job, bad), /violates check constraint/)
   }
   for (const days of [0, 366, null]) await assert.rejects(send(PAT, job, { days }), /1 to 365/)
-  await as(PAT, `update public.jobs set customer_name = ' '`)
+  await save(PAT, job, { customer_name: ' ' })
   await assert.rejects(send(PAT, job), /customer's name/)
   await as(PAT, `update public.contractors set business_name = ''`)
   await assert.rejects(send(PAT, job), /business name/)
@@ -198,9 +203,120 @@ test('oversized or wrong-shaped jobs are refused', async () => {
 })
 
 test('a job with no approval can be deleted, and its customer details go with it', async () => {
-  const { token } = await send(PAT, await addJob())
+  const job = await save(PAT, null, HOME)
+  const { token } = await send(PAT, job)
+  await save(PAT, job, { ...HOME, customer_name: 'Sam Lee' }) // a second, unsent name row
   assert.equal((await as(PAT, `delete from public.jobs returning id`)).length, 1)
   assert.deepEqual(await view(token), { status: 'not_found' })
+  for (const table of ['customer_contacts', 'customer_addresses']) assert.deepEqual(await rows(table, job), [])
+})
+
+// ---------------------------------------------------------------- Customer details
+
+test('customer details live in their own tables, and jobs and quotes hold none', async () => {
+  const job = await save(PAT, null, HOME)
+  await send(PAT, job)
+  const columns = (await db.query(`select column_name from information_schema.columns
+    where table_schema = 'public' and table_name in ('jobs', 'quotes')`)).rows.map((r) => r.column_name)
+  for (const c of ['customer_name', 'customer_address', 'name', 'street', 'city', 'state', 'zip']) assert.ok(!columns.includes(c), c)
+  assert.equal((await rows('customer_contacts', job)).length, 1)
+  assert.equal((await rows('customer_addresses', job)).length, 1)
+  assert.equal((await as(PAT, 'select customer_address from public.job_list'))[0].customer_address, '12 Main St, Paso Robles, CA 93446')
+})
+
+test('edits before sending change the same row; after sending they add a new one', async () => {
+  const job = await save(PAT, null, HOME)
+  await save(PAT, job, { ...HOME, street: '14 Main St' })
+  assert.equal((await rows('customer_addresses', job)).length, 1)
+  const { token } = await send(PAT, job)
+  await save(PAT, job, { ...HOME, customer_name: 'Sam Lee', street: '16 Main St' })
+  assert.equal((await rows('customer_contacts', job)).length, 2)
+  assert.equal((await rows('customer_addresses', job)).length, 2)
+  const quote = await view(token)
+  assert.deepEqual([quote.customer_name, quote.customer_address], ['Sam', '14 Main St, Paso Robles, CA 93446'])
+  // Even going straight at the tables, what a quote points to can't be changed or deleted.
+  assert.equal((await as(PAT, `update public.customer_contacts set name = 'X' where name = 'Sam' returning id`)).length, 0)
+  assert.equal((await as(PAT, `update public.customer_addresses set street = 'X' where street = '14 Main St' returning id`)).length, 0)
+  await assert.rejects(as(PAT, 'delete from public.customer_contacts'), /permission denied/)
+  await assert.rejects(as(PAT, 'delete from public.customer_addresses'), /permission denied/)
+  const again = await send(PAT, job)
+  assert.equal((await view(again.token)).customer_name, 'Sam Lee')
+  await save(PAT, job, { ...HOME, customer_name: 'Sam Lee', street: '16 Main St' }) // nothing changed, so nothing added
+  assert.equal((await rows('customer_contacts', job)).length, 2)
+  assert.equal((await rows('customer_addresses', job)).length, 2)
+})
+
+test('nobody else can read, add or change a customer’s details', async () => {
+  const job = await save(PAT, null, HOME)
+  for (const t of ['customer_contacts', 'customer_addresses', 'my_records']) {
+    assert.equal((await as(LEE, `select * from public.${t}`)).length, 0)
+    assert.equal((await as(STRANGER, `select * from public.${t}`)).length, 0)
+  }
+  await assert.rejects(as(LEE, `insert into public.customer_contacts (job_id, name) values ($1, 'X')`, [job]), /row-level security/)
+  await assert.rejects(as(LEE, `insert into public.customer_addresses (job_id, street) values ($1, 'X')`, [job]), /row-level security/)
+  await assert.rejects(as(PAT, `insert into public.customer_contacts (job_id, contractor_id, name) values ($1, $2, 'X')`, [job, LEE]),
+    /permission denied/)
+  assert.equal((await as(LEE, `update public.customer_contacts set name = 'X' returning id`)).length, 0)
+  assert.equal((await as(LEE, `update public.customer_addresses set street = 'X' returning id`)).length, 0)
+  await assert.rejects(save(LEE, job, { customer_name: 'X' }), /Job not found/)
+  await assert.rejects(save(STRANGER, job, { customer_name: 'X' }), /Job not found/)
+  assert.equal((await rows('customer_contacts', job))[0].name, 'Sam')
+  assert.equal((await rows('customer_addresses', job))[0].street, '12 Main St')
+})
+
+test('names and addresses are checked, and a bad save leaves nothing behind', async () => {
+  for (const bad of [{ state: 'ca' }, { state: 'CAL' }, { zip: '9344a' }, { zip: '1'.repeat(11) },
+    { street: 'x'.repeat(161) }, { city: 'x'.repeat(61) }, { customer_name: 'x'.repeat(81) }]) {
+    await assert.rejects(save(PAT, null, { ...HOME, ...bad }), /check constraint/)
+  }
+  for (const bad of [null, [], 'x']) await assert.rejects(save(PAT, null, bad), /not valid/)
+  assert.equal((await db.query('select count(*)::int as n from public.jobs')).rows[0].n, 0)
+})
+
+test('my records shows each job in one place, including what the quote went out with', async () => {
+  const job = await save(PAT, null, { ...HOME, notes: 'Mind the cat' })
+  const { token, code } = await send(PAT, job)
+  await approve(token, code, 'Sam Sample')
+  await save(PAT, job, { ...HOME, street: '20 Oak St', notes: 'Mind the cat' })
+  const [record] = await as(PAT, 'select * from public.my_records')
+  assert.equal(record.customer_name, 'Sam')
+  assert.deepEqual([record.street, record.city, record.state, record.zip], ['20 Oak St', 'Paso Robles', 'CA', '93446'])
+  assert.equal(record.customer_address, '20 Oak St, Paso Robles, CA 93446')
+  assert.deepEqual([record.sent_name, record.sent_address], ['Sam', '12 Main St, Paso Robles, CA 93446'])
+  assert.deepEqual([record.status, record.approved_name, record.total_cents, record.deposit_cents], ['approved', 'Sam Sample', 58500, 5850])
+  assert.deepEqual(record.work, WORK)
+  assert.equal(record.notes, 'Mind the cat')
+  const [draft] = await as(PAT, 'select * from public.my_records where id = $1', [await save(PAT, null, {})])
+  assert.deepEqual([draft.status, draft.customer_name, draft.customer_address, draft.sent_name], ['draft', '', '', null])
+})
+
+test('moving to the new tables keeps every name and address a quote went out with', async () => {
+  const old = new PGlite()
+  await old.exec(SUPABASE_STANDIN)
+  for (const migration of MIGRATIONS.slice(0, -1)) await old.exec(migration)
+  const [A, B, C] = ['aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', 'cccccccc-cccc-4ccc-8ccc-cccccccccccc']
+  const quote = (job, name, address, hash, cancelled) => `insert into public.quotes (job_id, contractor_id, business_name, contact,
+    license, customer_name, customer_address, notes, work, total_cents, deposit_cents, good_until, token_hash, code_hash, cancelled_at, sent_at)
+    values ('${job}', '${PAT}', 'Pat Painting', '', '', '${name}', '${address}', '', '[]', 100, 0, current_date, '\\x0${hash}', '\\x00',
+            ${cancelled ? 'now()' : 'null'}, now() - interval '${hash} hours');`
+  await old.exec(`
+    insert into auth.users values ('${PAT}');
+    insert into public.contractors (id) values ('${PAT}');
+    insert into public.jobs (id, contractor_id, customer_name, customer_address)
+      values ('${A}', '${PAT}', 'Sam', '12 Main St'), ('${B}', '${PAT}', 'Lee', ''), ('${C}', '${PAT}', '', '');
+    ${quote(A, 'Sam S', '1 Old Rd', 2, true)}
+    ${quote(A, 'Sam', '12 Main St', 1, false)}
+  `)
+  await old.exec(MIGRATIONS.at(-1))
+  const names = async (job) => (await old.query(`select name from public.customer_contacts where job_id = $1 order by id`, [job])).rows.map((r) => r.name)
+  const streets = async (job) => (await old.query(`select street from public.customer_addresses where job_id = $1 order by id`, [job])).rows.map((r) => r.street)
+  assert.deepEqual([await names(A), await streets(A)], [['Sam S', 'Sam'], ['1 Old Rd', '12 Main St']])
+  assert.deepEqual([await names(B), await streets(B)], [['Lee'], []])
+  assert.deepEqual([await names(C), await streets(C)], [[], []])
+  const sent = (await old.query(`select c.name, a.street from public.quotes q join public.customer_contacts c on c.id = q.contact_id
+    join public.customer_addresses a on a.id = q.address_id order by q.sent_at`)).rows
+  assert.deepEqual(sent.map((r) => [r.name, r.street]), [['Sam S', '1 Old Rd'], ['Sam', '12 Main St']])
+  await old.close()
 })
 
 // ---------------------------------------------------------------- Scheduling
@@ -375,9 +491,8 @@ test('schedule settings that make no sense are refused', async () => {
 
 // ---------------------------------------------------------------- Typed estimates
 
-const addTyped = async (work = ' Swap the panel\nHaul away the old one\n', who = PAT) => (await as(who,
-  `insert into public.jobs (customer_name, notes, kind, typed_work, typed_price) values ('Sam', 'Old note', 'typed', $1, '585') returning id`,
-  [work]))[0].id
+const addTyped = (work = ' Swap the panel\nHaul away the old one\n', who = PAT) =>
+  save(who, null, { customer_name: 'Sam', notes: 'Old note', kind: 'typed', typed_work: work, typed_price: '585' })
 
 test('a typed estimate sends the saved words, whatever the request says', async () => {
   const { token, code } = await send(PAT, await addTyped(), { work: [{ title: 'Fake', work: 'Fake', size: '' }] })

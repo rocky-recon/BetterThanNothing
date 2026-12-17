@@ -44,10 +44,12 @@ export async function saveSetupRow(setup) {
 }
 export const listJobs = async () =>
   unwrap(await supabase.from('job_list').select('*').order('updated_at', { ascending: false }).limit(200))
-export const getJob = async (id) => unwrap(await supabase.from('jobs').select('*').eq('id', id).maybeSingle())
-export const addJob = async (job) => unwrap(await supabase.from('jobs').insert(jobToRow(job)).select('id').single()).id
+const JOB_COLUMNS = 'customer_name, street, city, state, zip, home_age, notes, rooms, kind, typed_work, typed_price'
+export const getJob = async (id) => unwrap(await supabase.from('my_records').select(JOB_COLUMNS).eq('id', id).maybeSingle())
+// One call saves the job and its customer's name and address together. It answers with the job's id.
+export const addJob = async (job) => unwrap(await supabase.rpc('save_job', { p_id: null, p_job: jobToRow(job) }))
 export async function saveJobRow(id, job) {
-  mustChangeOne(unwrap(await supabase.from('jobs').update(jobToRow(job)).eq('id', id).select('id')))
+  if (unwrap(await supabase.rpc('save_job', { p_id: id, p_job: jobToRow(job) })) !== id) throw new Error(OFFLINE)
 }
 export async function deleteJob(id) {
   const rows = unwrap(await supabase.from('jobs').delete().eq('id', id).select('id'))

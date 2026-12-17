@@ -17,10 +17,29 @@ export const BUSINESS_FIELDS = {
   contact: { label: 'Phone or email', max: 80 },
   license: { label: 'Contractor license number', max: 30 },
 }
+// The database keeps the name and the address in separate tables, and the address in parts,
+// so the street can be removed later while the city and ZIP stay.
 export const CUSTOMER_FIELDS = {
   name: { label: 'Customer name', max: 80 },
-  address: { label: 'Job address', max: 160 },
+  street: { label: 'Street address', max: 160 },
+  city: { label: 'City', max: 60 },
+  zip: { label: 'ZIP code', max: 10, inputMode: 'numeric' },
 }
+export const STATES = {
+  '': 'Choose one', AL: 'Alabama', AK: 'Alaska', AZ: 'Arizona', AR: 'Arkansas', CA: 'California', CO: 'Colorado',
+  CT: 'Connecticut', DE: 'Delaware', DC: 'District of Columbia', FL: 'Florida', GA: 'Georgia', HI: 'Hawaii', ID: 'Idaho',
+  IL: 'Illinois', IN: 'Indiana', IA: 'Iowa', KS: 'Kansas', KY: 'Kentucky', LA: 'Louisiana', ME: 'Maine', MD: 'Maryland',
+  MA: 'Massachusetts', MI: 'Michigan', MN: 'Minnesota', MS: 'Mississippi', MO: 'Missouri', MT: 'Montana', NE: 'Nebraska',
+  NV: 'Nevada', NH: 'New Hampshire', NJ: 'New Jersey', NM: 'New Mexico', NY: 'New York', NC: 'North Carolina',
+  ND: 'North Dakota', OH: 'Ohio', OK: 'Oklahoma', OR: 'Oregon', PA: 'Pennsylvania', RI: 'Rhode Island',
+  SC: 'South Carolina', SD: 'South Dakota', TN: 'Tennessee', TX: 'Texas', UT: 'Utah', VT: 'Vermont', VA: 'Virginia',
+  WA: 'Washington', WV: 'West Virginia', WI: 'Wisconsin', WY: 'Wyoming',
+}
+/** Only digits, spaces and dashes, like the database allows. */
+export const cleanZip = (zip) => zip.replace(/[^0-9 -]/g, '')
+/** "12 Main St, Paso Robles, CA 93446", leaving out what's blank. The database writes it the same way. */
+export const addressLine = ({ street, city, state, zip }) =>
+  [street.trim(), city.trim(), [state, zip.trim()].filter(Boolean).join(' ')].filter(Boolean).join(', ')
 export const NOTES_MAX = 600
 export const JOB_KINDS = { rooms: 'Measure the rooms', typed: 'Type it myself' }
 export const MAX_DAYS_OFF = 366
@@ -31,6 +50,13 @@ const object = (value) => (value && typeof value === 'object' && !Array.isArray(
 const pick = (fields, saved) =>
   Object.fromEntries(Object.entries(fields).map(([key, f]) => [key, text(object(saved)[key], f.max)]))
 const oneOf = (options, value, fallback) => (Object.hasOwn(options, value) ? value : fallback)
+
+/** A job saved before the address was split kept it on one line, so that line becomes the street. */
+function cleanCustomer(saved) {
+  const old = object(saved)
+  const customer = pick(CUSTOMER_FIELDS, old.street === undefined && typeof old.address === 'string' ? { ...old, street: old.address } : old)
+  return { ...customer, zip: cleanZip(customer.zip), state: oneOf(STATES, old.state, '') }
+}
 
 const days = (list) => [...new Set((Array.isArray(list) ? list : [])
   .filter((day) => typeof day === 'string' && /^\d{4}-\d\d-\d\d/.test(day))
@@ -62,7 +88,7 @@ export function cleanJob(saved) {
   const { customer, homeAge, notes, rooms, kind, typedWork, typedPrice } = object(saved)
   const list = Array.isArray(rooms) ? rooms.slice(0, MAX_ROOMS) : [{}]
   return {
-    customer: pick(CUSTOMER_FIELDS, customer),
+    customer: cleanCustomer(customer),
     kind: oneOf(JOB_KINDS, kind, 'rooms'),
     typedWork: text(typedWork, TYPED_WORK_MAX),
     typedPrice: text(typedPrice, 12),

@@ -1,6 +1,6 @@
 import { useId } from 'react'
-import { NumberField, TextField } from '../components/Field.jsx'
-import { CUSTOMER_FIELDS } from '../lib/storage.js'
+import CustomerFields from '../components/CustomerFields.jsx'
+import { NumberField } from '../components/Field.jsx'
 import { TEMPLATE, TYPED_PRICE, TYPED_WORK_MAX, savedWhere, termsText } from '../lib/typed.js'
 
 /** An estimate in the contractor's own words: who it's for, the work, and the price. */
@@ -10,12 +10,7 @@ export default function TypedJob({ job, setJob, price, signedIn, onClear }) {
   return (
     <>
       <section className="card">
-        {Object.entries(CUSTOMER_FIELDS).map(([key, field]) => (
-          <TextField
-            key={key} field={field} value={job.customer[key]}
-            onChange={(v) => change({ customer: { ...job.customer, [key]: v } })}
-          />
-        ))}
+        <CustomerFields customer={job.customer} onChange={(customer) => change({ customer })} />
         <div className="field">
           <label htmlFor={workId}>The work</label>
           <textarea

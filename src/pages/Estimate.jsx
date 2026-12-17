@@ -3,6 +3,7 @@ import Paper from '../components/Paper.jsx'
 import Problems from '../components/Problems.jsx'
 import { addDays } from '../lib/dates.js'
 import { workLines } from '../lib/estimate.js'
+import { addressLine } from '../lib/storage.js'
 
 /** `children` is the send-to-customer card, shown only to signed-in contractors. */
 export default function Estimate({ job, setup, price, children }) {
@@ -31,7 +32,7 @@ export default function Estimate({ job, setup, price, children }) {
         sample={!ratesAreMine && !price.typed} business={business.name.trim() || 'Your business name'}
         contact={business.contact.trim()} license={business.license.trim()}
         date={today} goodUntil={addDays(today, price.validDays)}
-        customer={customer.name.trim()} address={customer.address.trim()}
+        customer={customer.name.trim()} address={addressLine(customer)}
         lines={workLines(price)} notes={price.typed ? '' : job.notes.trim()}
         totalCents={price.totalCents} depositCents={price.depositCents}
       />

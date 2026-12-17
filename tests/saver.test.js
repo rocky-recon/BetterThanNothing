@@ -64,7 +64,7 @@ test('a failed save is reported and kept for another try', async () => {
 })
 
 test('jobs and setups survive the trip to the database and back', () => {
-  const job = cleanJob({ customer: { name: 'Sam', address: '1 A St' }, homeAge: 'before', notes: 'Hi', rooms: [{ ...newRoom(1), length: '12' }] })
+  const job = cleanJob({ customer: { name: 'Sam', street: '1 A St', city: 'Paso Robles', state: 'CA', zip: '93446' }, homeAge: 'before', notes: 'Hi', rooms: [{ ...newRoom(1), length: '12' }] })
   assert.deepEqual(rowToJob(jobToRow(job)), job)
   const setup = cleanSetup({ business: { name: 'Pat' }, rates: { profit: '30' }, ratesAreMine: true })
   assert.deepEqual(rowToSetup(setupToRow(setup)), setup)

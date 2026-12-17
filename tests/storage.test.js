@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { priceJob, sampleRates } from '../src/lib/painting.js'
-import { MAX_ROOMS, NOTES_MAX, cleanJob, cleanSetup } from '../src/lib/storage.js'
+import { MAX_ROOMS, NOTES_MAX, addressLine, cleanJob, cleanSetup } from '../src/lib/storage.js'
 
 test('junk in storage becomes a fresh start', () => {
   for (const junk of [null, 'x', 7, [], { rooms: 'x', customer: [], rates: 4 }]) {
@@ -33,4 +33,19 @@ test('a saved job comes back with the same price', () => {
 
 test('an emptied room list stays empty instead of inventing a room', () => {
   assert.equal(cleanJob({ rooms: [] }).rooms.length, 0)
+})
+
+test('the address is kept in parts, and an old one-line address becomes the street', () => {
+  const old = cleanJob({ customer: { name: 'Sam', address: '12 Main St, Paso Robles' } })
+  assert.deepEqual(old.customer, { name: 'Sam', street: '12 Main St, Paso Robles', city: '', state: '', zip: '' })
+  const odd = cleanJob({ customer: { street: 'x'.repeat(200), state: 'ca', zip: '93a446<' } }).customer
+  assert.deepEqual([odd.street.length, odd.state, odd.zip], [160, '', '93446'])
+  assert.equal(cleanJob({ customer: { state: 'constructor' } }).customer.state, '')
+})
+
+test('the address reads as one line, leaving out what’s blank', () => {
+  const full = { street: ' 12 Main St ', city: 'Paso Robles', state: 'CA', zip: '93446' }
+  assert.equal(addressLine(full), '12 Main St, Paso Robles, CA 93446')
+  assert.equal(addressLine({ ...full, city: '', zip: '' }), '12 Main St, CA')
+  assert.equal(addressLine({ street: '', city: '', state: '', zip: '' }), '')
 })

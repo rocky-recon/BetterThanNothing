@@ -61,6 +61,12 @@ Printed estimates look the same whatever the settings.
 - Booking a day needs the same code. The database itself refuses two jobs on one day, so two customers tapping at the
   same moment can't both get it. Customers see open days, never who has the others.
 - A sent quote is a frozen copy with no costs, rates or profit in it. An approved quote can't be changed or replaced.
+- The customer's name and address each have their own table, and the address is kept in parts (street, city,
+  state, ZIP). Jobs and quotes point to them instead of copying them. A name or address a sent quote uses can't be
+  changed; editing it afterwards adds a new one. Deleting a job deletes its customer details.
+- `my_records` is a live view of each job with its customer details and quote in one place. It follows the same
+  rules as the tables underneath, so a contractor sees only their own.
+- Run the files in `supabase/migrations` in name order in the Supabase SQL Editor, each one once.
 - `tests/database.test.js` runs all of this in a real Postgres and tries to break in.
 
 ## Run it

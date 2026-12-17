@@ -1,8 +1,9 @@
 import { useEffect, useId, useRef } from 'react'
 import ChooseKind from '../components/ChooseKind.jsx'
+import CustomerFields from '../components/CustomerFields.jsx'
 import { NumberField, SelectField, TextField } from '../components/Field.jsx'
 import { CONDITIONS, ROOM_FIELDS, SURFACES, newRoom, roomTitle } from '../lib/painting.js'
-import { CUSTOMER_FIELDS, HOME_AGES, MAX_ROOMS, NOTES_MAX } from '../lib/storage.js'
+import { HOME_AGES, MAX_ROOMS, NOTES_MAX } from '../lib/storage.js'
 import { savedWhere } from '../lib/typed.js'
 import TypedJob from './TypedJob.jsx'
 
@@ -90,12 +91,7 @@ function RoomsJob({ job, setJob, signedIn, onClear }) {
 
       <section className="card">
         <h2>Customer and home</h2>
-        {Object.entries(CUSTOMER_FIELDS).map(([key, field]) => (
-          <TextField
-            key={key} field={field} value={job.customer[key]}
-            onChange={(v) => change({ customer: { ...job.customer, [key]: v } })}
-          />
-        ))}
+        <CustomerFields customer={job.customer} onChange={(customer) => change({ customer })} />
         <SelectField
           label="When was the home built?" options={HOME_AGES}
           value={job.homeAge} onChange={(v) => change({ homeAge: v })}
