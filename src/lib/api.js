@@ -19,9 +19,20 @@ function unwrap({ data, error }) {
   throw new Error(error.code === 'P0001' ? `${error.message}.` : OFFLINE)
 }
 
+// Each reason gets its own words, so people can fix it themselves. Supabase checks the password
+// before it says an account isn't confirmed, so these never reveal whether an email has an account.
+const WRONG_PASSWORD = 'That email and password don’t match. Check for a typo, or ask the person who invited you to reset your password.'
+const SIGN_IN_PROBLEMS = {
+  invalid_credentials: WRONG_PASSWORD,
+  email_not_confirmed: 'Your password is right, but this account isn’t confirmed yet. Ask the person who invited you to confirm it.',
+  over_request_rate_limit: 'Too many tries. Wait a few minutes, then try again.',
+}
 export async function signIn(email, password) {
   const { error } = await supabase.auth.signInWithPassword({ email, password })
-  if (error) throw new Error(error.status === 400 ? 'That email and password don’t match.' : OFFLINE)
+  if (!error) return
+  if (SIGN_IN_PROBLEMS[error.code]) throw new Error(SIGN_IN_PROBLEMS[error.code])
+  if (error.status === 429) throw new Error(SIGN_IN_PROBLEMS.over_request_rate_limit)
+  throw new Error(error.status === 400 ? WRONG_PASSWORD : OFFLINE)
 }
 export const signOut = () => supabase.auth.signOut({ scope: 'local' })
 export const hasSession = async () => Boolean((await supabase.auth.getSession()).data.session)
