@@ -13,10 +13,15 @@ export const rowToJob = (row) => cleanJob({
 export const setupToRow = (setup) => ({
   business_name: setup.business.name, contact: setup.business.contact, license: setup.business.license,
   rates: setup.rates, rates_are_mine: setup.ratesAreMine,
+  booking_on: setup.schedule.on, region: setup.schedule.region || null, workdays: setup.schedule.workdays,
+  days_off: setup.schedule.daysOff, days_open: setup.schedule.daysOpen,
 })
 export const rowToSetup = (row) => cleanSetup({
   business: { name: row.business_name, contact: row.contact, license: row.license },
   rates: row.rates, ratesAreMine: row.rates_are_mine,
+  schedule: {
+    on: row.booking_on, region: row.region, workdays: row.workdays, daysOff: row.days_off, daysOpen: row.days_open,
+  },
 })
 export const isNewAccount = (row) => Object.keys(row.rates).length === 0
 export const hasContent = (job) =>

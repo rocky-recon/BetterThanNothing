@@ -18,10 +18,12 @@ import Home from './pages/Home.jsx'
 import Job from './pages/Job.jsx'
 import Jobs from './pages/Jobs.jsx'
 import Rates from './pages/Rates.jsx'
+import Schedule from './pages/Schedule.jsx'
 import SignIn from './pages/SignIn.jsx'
 
 const PAGES = {
   home: 'Home', signin: 'Sign in', jobs: 'My jobs', rates: 'My rates', job: 'Job', estimate: 'Estimate', costs: 'My costs',
+  schedule: 'Schedule',
 }
 const NEEDS_JOB = ['job', 'estimate', 'costs']
 const NOT_ADDED = 'Your account isn’t set up as a contractor yet. Ask the person who invited you.'
@@ -130,7 +132,7 @@ export default function App() {
 
   let view = page
   if (signedIn && (page === 'signin' || (NEEDS_JOB.includes(page) && !jobId))) view = 'jobs'
-  if (!signedIn && page === 'jobs') view = 'signin'
+  if (!signedIn && (page === 'jobs' || page === 'schedule')) view = 'signin'
 
   // On a page change, start at the top and tell screen readers where they are.
   useEffect(() => {
@@ -180,15 +182,16 @@ export default function App() {
       window.alert(error.message)
     }
   }
-  const sendQuote = async () => {
+  const sendQuote = async (workDays) => {
     if (!(await saver.flush())) throw new Error('Your latest changes haven’t saved. Check your connection and try again.')
     const made = await api.sendQuote(jobId, {
       work: workLines(price), totalCents: price.totalCents, depositCents: price.depositCents, validDays: price.validDays,
+      workDays,
     })
     setSent((old) => ({ ...old, [jobId]: made }))
   }
 
-  const signedInMenu = jobId ? ['jobs', 'job', 'estimate', 'rates'] : ['jobs', 'rates']
+  const signedInMenu = jobId ? ['jobs', 'job', 'estimate', 'schedule', 'rates'] : ['jobs', 'schedule', 'rates']
   const menu = signedIn ? signedInMenu : ['rates', 'job', 'estimate']
   const noTotal = price.rateProblems?.length ? 'Check your rates' : 'Add measurements'
 
@@ -243,8 +246,19 @@ export default function App() {
             {view === 'costs' && <Costs price={price} />}
             {view === 'estimate' && (
               <Estimate job={job} setup={setup} price={price}>
-                {signedIn && <SendQuote key={jobId} jobId={jobId} setup={setup} job={job} sent={sent[jobId]} onSend={sendQuote} />}
+                {signedIn && (
+                  <SendQuote
+                    key={jobId} jobId={jobId} setup={setup} job={job} hours={price.hours}
+                    sent={sent[jobId]} onSend={sendQuote}
+                  />
+                )}
               </Estimate>
+            )}
+            {view === 'schedule' && (
+              <Schedule
+                schedule={setup.schedule}
+                setSchedule={(update) => editSetup((old) => ({ ...old, schedule: update(old.schedule) }))}
+              />
             )}
             {view === 'rates' && (
               <Rates setup={setup} setSetup={editSetup} signedIn={signedIn}>{signedIn && <Password />}</Rates>

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { listJobs } from '../lib/api.js'
+import { shortDate } from '../lib/dates.js'
 import { formatCents } from '../lib/numbers.js'
 
 const STATUS = {
@@ -51,6 +52,7 @@ export default function Jobs({ onOpen, onNew, unsavedJob, onKeep, onDiscard, onS
                 {job.customer_address && <span>{job.customer_address}</span>}
                 <span className={`status ${job.status}`}>
                   {STATUS[job.status]}{job.total_cents !== null && `, ${formatCents(job.total_cents)}`}
+                  {job.status === 'approved' && (job.booked_days.length ? `, starts ${shortDate(job.booked_days[0])}` : ', needs a start day')}
                 </span>
               </button>
             </li>

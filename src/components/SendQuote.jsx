@@ -1,7 +1,10 @@
 import { useEffect, useState } from 'react'
 import { cancelQuote, getQuote } from '../lib/api.js'
 import { longDate, readDay } from '../lib/dates.js'
-import { formatCents } from '../lib/numbers.js'
+import { formatCents, formatNumber, parseNumber } from '../lib/numbers.js'
+import { NumberField } from './Field.jsx'
+
+const WORK_DAYS = { label: 'Work days this job takes', min: 1, max: 30, whole: true }
 
 function Copy({ text }) {
   const [copied, setCopied] = useState('')
@@ -22,10 +25,13 @@ function Copy({ text }) {
 }
 
 /** `sent` holds the link and code just after sending. The database only keeps scrambled copies. */
-export default function SendQuote({ jobId, setup, job, sent, onSend }) {
+export default function SendQuote({ jobId, setup, job, hours, sent, onSend }) {
   const [quote, setQuote] = useState(undefined) // undefined: still loading, null: nothing sent
   const [problem, setProblem] = useState('')
   const [busy, setBusy] = useState(false)
+  const [typedDays, setTypedDays] = useState(null) // null until the painter changes our guess
+  const guess = Math.min(30, Math.max(1, Math.ceil(hours / 8)))
+  const days = typedDays ?? String(quote?.work_days ?? guess)
   useEffect(() => {
     let current = true
     getQuote(jobId).then((q) => current && setQuote(q), (error) => current && setProblem(error.message))
@@ -44,8 +50,10 @@ export default function SendQuote({ jobId, setup, job, sent, onSend }) {
     setBusy(false)
   }
   const send = () => {
+    const { value: workDays, error } = parseNumber(days, WORK_DAYS)
+    if (error) return setProblem('Enter how many work days this job takes, from 1 to 30.')
     if (quote && !window.confirm('Make a new link? The one you sent before will stop working.')) return
-    run(onSend)
+    run(() => onSend(workDays))
   }
   const cancel = () => {
     if (window.confirm('Cancel this quote? The customer’s link will stop working.')) run(() => cancelQuote(quote.id))
@@ -57,7 +65,7 @@ export default function SendQuote({ jobId, setup, job, sent, onSend }) {
         <h2>Approved</h2>
         <p>
           {quote.approved_name} approved {formatCents(quote.total_cents)} on {longDate(new Date(quote.approved_at))}.
-          Contact them to pick a day. Changes you make here don’t change what they approved.
+          See or set the start day on your <a href="#schedule">Schedule</a>. Changes you make here don’t change what they approved.
         </p>
       </section>
     )
@@ -112,6 +120,17 @@ export default function SendQuote({ jobId, setup, job, sent, onSend }) {
         </>
       )}
       <p className="problem" role="alert">{problem}</p>
+      {ready && (
+        <>
+          <NumberField field={WORK_DAYS} value={days} onChange={setTypedDays} />
+          <p className="hint">
+            This job has {formatNumber(hours)} hours of work, so one person at 8 hours a day needs {guess} {guess === 1 ? 'day' : 'days'}.{' '}
+            {setup.schedule.on
+              ? 'Your customer picks the start day after they approve.'
+              : <>Want customers to pick their own start day? <a href="#schedule">Set up your schedule</a></>}
+          </p>
+        </>
+      )}
       {ready && (
         <button type="button" className={`button wide ${showLink ? 'secondary' : ''}`} disabled={busy} onClick={send}>
           {busy ? 'Working…' : quote ? 'Send a new link' : 'Make the link'}

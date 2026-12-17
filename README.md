@@ -8,14 +8,16 @@ estimate or save it as a PDF. Built with React and Vite. Interior painting is th
    rates and stamps every estimate "sample only" until the painter confirms their own.
 2. **Job:** room sizes, doors, windows, coats, surfaces and condition.
 3. **Estimate:** what the customer gets: the work, the total, the deposit and the date it's good until.
-4. **My costs:** the sum behind every line. It's private, so it's linked from the Job page, not the menu.
+4. **Schedule:** the contractor sets their state, working days and days off. Once a quote is approved, the customer picks
+   a start day from what's open.
+5. **My costs:** the sum behind every line. It's private, so it's linked from the Job page, not the menu.
 
 ## Two ways in
 - **Contractors** sign in to save jobs and send quotes. Without an account they can still price one job and print it.
-- **Customers** open a private link, read the quote and approve it with a 6-digit code. No account needed.
+- **Customers** open a private link, read the quote, approve it with a 6-digit code and pick a start day. No account needed.
 
 ## Status
-Next: picking a day, then paying the deposit (Stripe test mode first).
+Next: paying the deposit (Stripe test mode first).
 
 ## Pricing rules
 - All money is whole cents. Hours round up to a quarter hour; paint rounds up to whole gallons for the whole job.
@@ -24,6 +26,16 @@ Next: picking a day, then paying the deposit (Stripe test mode first).
 - If a number is missing or impossible, the app lists what to fix and shows no price.
 - The deposit is limited to California's rule for home improvement: 10% or $1,000, whichever is less.
 - It produces an estimate, not a contract.
+
+## Scheduling rules
+- Customers can start from tomorrow to 90 days out. Each contractor has one job per day.
+- A longer job takes working days in a row. It can carry over a weekend or holiday, but never over another job.
+- Holidays follow the contractor's state: federal ones everywhere, plus each state's own main ones. Contractors untick
+  the ones they work and add any that are missing as days off.
+- The list covers 2026 to 2036 and lives in the database, so the app never calls a holiday service. It comes from
+  `scripts/holidays.mjs` and was checked against [Nager.Date](https://date.nager.at), the date-holidays package and
+  [California's official list](https://www.sos.ca.gov/state-holidays).
+- Once a day is booked, only the contractor can move it.
 
 ## Accessibility
 The Display button (also on the customer's quote page) has the same choices as SLO Drip: device, dark, light or high
@@ -45,6 +57,8 @@ Printed estimates look the same whatever the settings.
 - An account alone gives no access: the project owner adds each contractor. Contractors see only their own rows.
 - Customers need no account. Their link carries a random token, and only its hash is stored. Approving also takes a
   6-digit code the contractor gives them separately; five wrong tries lock the quote.
+- Booking a day needs the same code. The database itself refuses two jobs on one day, so two customers tapping at the
+  same moment can't both get it. Customers see open days, never who has the others.
 - A sent quote is a frozen copy with no costs, rates or profit in it. An approved quote can't be changed or replaced.
 - `tests/database.test.js` runs all of this in a real Postgres and tries to break in.
 

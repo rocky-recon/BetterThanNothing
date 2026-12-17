@@ -1,11 +1,12 @@
-// Runs the migration in a real Postgres (PGlite, in memory) and tries to break in.
+// Runs the migrations in a real Postgres (PGlite, in memory) and tries to break in.
 // A small stand-in for Supabase provides its roles, default grants, users and auth.uid().
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
+import { readFileSync, readdirSync } from 'node:fs'
 import { before, beforeEach, test } from 'node:test'
 import { PGlite } from '@electric-sql/pglite'
 
-const MIGRATION = readFileSync(new URL('../supabase/migrations/20261216120000_quotes.sql', import.meta.url), 'utf8')
+const FOLDER = new URL('../supabase/migrations/', import.meta.url)
+const MIGRATIONS = readdirSync(FOLDER).sort().map((name) => readFileSync(new URL(name, FOLDER), 'utf8'))
 const PAT = '11111111-1111-4111-8111-111111111111' // painter
 const LEE = '22222222-2222-4222-8222-222222222222' // another painter
 const STRANGER = '33333333-3333-4333-8333-333333333333' // has an account, was never added
@@ -27,10 +28,13 @@ let db
 before(async () => {
   db = new PGlite()
   await db.exec(SUPABASE_STANDIN)
-  await db.exec(MIGRATION)
+  for (const migration of MIGRATIONS) await db.exec(migration)
+  await db.exec('create table all_holidays as select * from public.holidays')
 })
 beforeEach(() => db.exec(`
   truncate auth.users cascade;
+  truncate public.holidays;
+  insert into public.holidays select * from all_holidays;
   insert into auth.users values ('${PAT}'), ('${LEE}'), ('${STRANGER}');
   insert into public.contractors (id, business_name, contact, rates_are_mine)
     values ('${PAT}', 'Pat Painting', '555-0100', true), ('${LEE}', 'Lee Painting', '555-0101', true);
@@ -71,9 +75,9 @@ test('draft to approved, start to finish', async () => {
 
 test('the customer view never includes rates, hashes or ids', async () => {
   const { token } = await send(PAT, await addJob())
-  assert.deepEqual(Object.keys(await view(token)).sort(), ['approved_at', 'approved_name', 'business_name', 'contact',
-    'customer_address', 'customer_name', 'deposit_cents', 'good_until', 'license', 'notes', 'sent_at', 'status',
-    'total_cents', 'work'])
+  assert.deepEqual(Object.keys(await view(token)).sort(), ['approved_at', 'approved_name', 'booked_days',
+    'business_name', 'can_book', 'contact', 'customer_address', 'customer_name', 'deposit_cents', 'good_until', 'license', 'notes', 'sent_at', 'status',
+    'total_cents', 'work', 'work_days'])
 })
 
 test('costs can’t be slipped into the work list', async () => {
@@ -107,7 +111,7 @@ test('an account that was never added can do nothing', async () => {
 test('visitors can’t reach tables or painter functions, and hashes are hidden from painters', async () => {
   const job = await addJob()
   await send(PAT, job)
-  for (const t of ['contractors', 'jobs', 'quotes', 'job_list']) {
+  for (const t of ['contractors', 'jobs', 'quotes', 'job_list', 'booked_days', 'holidays', 'regions']) {
     await assert.rejects(as(null, `select * from public.${t}`), /permission denied/)
   }
   await assert.rejects(send(null, job), /permission denied/)
@@ -197,4 +201,174 @@ test('a job with no approval can be deleted, and its customer details go with it
   const { token } = await send(PAT, await addJob())
   assert.equal((await as(PAT, `delete from public.jobs returning id`)).length, 1)
   assert.deepEqual(await view(token), { status: 'not_found' })
+})
+
+// ---------------------------------------------------------------- Scheduling
+
+const iso = (day) => new Date(day).toISOString().slice(0, 10)
+const plus = (day, n) => iso(Date.parse(day) + n * 86_400_000)
+const today = async () => iso((await db.query(`select (now() at time zone 'America/Los_Angeles')::date as d`)).rows[0].d)
+const EVERY_DAY = '{0,1,2,3,4,5,6}'
+const setUp = (who, { workdays = EVERY_DAY, off = '{}', open = '{}', region = 'CA', on = true } = {}) =>
+  as(who, `update public.contractors set booking_on = $1, region = $2, workdays = $3, days_off = $4, days_open = $5 where id = $6`,
+    [on, region, workdays, off, open, who])
+const approved = async (who = PAT, workDays = 1) => {
+  const job = await addJob(who)
+  const sent = (await as(who, `select * from public.send_quote($1, $2, 58500, 5850, 30, $3)`, [job, JSON.stringify(WORK), workDays]))[0]
+  assert.equal(await approve(sent.token, sent.code), 'approved')
+  return { job, ...sent }
+}
+const openDays = async (token) => (await as(null, `select public.open_days($1) as d`, [token]))[0].d
+const book = async ({ token, code }, day) => (await as(null, `select public.book_day($1, $2, $3) as r`, [token, code, day]))[0].r
+const move = async (who, quote, day) => (await as(who, `select public.set_start_day($1, $2) as r`, [quote, day]))[0].r
+const holiday = async (region = 'US') => iso((await db.query(
+  `select min(day) as d from public.holidays where region = $1 and day > current_date + 3`, [region])).rows[0].d)
+const clearHolidays = () => db.exec('delete from public.holidays')
+
+test('a customer books a day, from tomorrow on', async () => {
+  await setUp(PAT)
+  const quote = await approved()
+  const days = await openDays(quote.token)
+  const first = plus(await today(), 1)
+  assert.ok(days.length > 60)
+  assert.ok(days.every(([day]) => day >= first && day <= plus(first, 89)))
+  assert.equal(await book(quote, await today()), 'taken')
+  assert.equal(await book(quote, plus(first, 200)), 'taken')
+  assert.equal(await book(quote, null), 'taken')
+  assert.equal(await book(quote, days[0][0]), 'booked')
+  assert.deepEqual((await view(quote.token)).booked_days, days[0])
+  const row = (await as(PAT, 'select booked_days from public.job_list where id = $1', [quote.job]))[0]
+  assert.deepEqual(row.booked_days.map(iso), days[0])
+  assert.equal(await book(quote, days[5][0]), 'booked') // a second try changes nothing
+  assert.deepEqual((await view(quote.token)).booked_days, days[0])
+})
+
+test('two customers can’t get the same day, but two painters can work it', async () => {
+  await setUp(PAT)
+  await setUp(LEE)
+  const [one, two, other] = [await approved(), await approved(), await approved(LEE)]
+  const day = (await openDays(one.token))[3][0]
+  assert.equal(await book(one, day), 'booked')
+  assert.ok(!(await openDays(two.token)).flat().includes(day))
+  assert.equal(await book(two, day), 'taken')
+  assert.equal(await book(other, day), 'booked')
+})
+
+test('booked days can’t be doubled even if the check is skipped', async () => {
+  await setUp(PAT)
+  const [one, two] = [await approved(), await approved()]
+  await book(one, (await openDays(one.token))[0][0])
+  await assert.rejects(db.query(
+    'insert into public.booked_days select contractor_id, day, $1 from public.booked_days', [two.quote_id]), /duplicate key/)
+})
+
+test('a longer job takes working days in a row and never jumps over another job', async () => {
+  await clearHolidays()
+  await setUp(PAT)
+  const [short, long] = [await approved(), await approved(PAT, 3)]
+  const first = plus(await today(), 1)
+  const middle = plus(first, 10)
+  assert.equal(await book(short, middle), 'booked')
+  const starts = (await openDays(long.token)).map(([day]) => day)
+  for (const back of [0, 1, 2]) assert.ok(!starts.includes(plus(middle, -back)))
+  assert.ok(starts.includes(plus(middle, -3)) && starts.includes(plus(middle, 1)))
+  assert.equal(await book(long, plus(middle, 1)), 'booked')
+  assert.deepEqual((await view(long.token)).booked_days, [1, 2, 3].map((n) => plus(middle, n)))
+})
+
+test('only working days are open, and a long job carries over the weekend', async () => {
+  await clearHolidays()
+  await setUp(PAT, { workdays: '{1,2,3,4,5}' })
+  const days = await openDays((await approved(PAT, 2)).token)
+  assert.ok(days.flat().every((day) => ![0, 6].includes(new Date(day).getUTCDay())))
+  const friday = days.find(([day]) => new Date(day).getUTCDay() === 5)
+  assert.equal(friday[1], plus(friday[0], 3))
+})
+
+test('holidays and days off are closed unless the painter says they’re working', async () => {
+  await setUp(PAT)
+  const { token } = await approved()
+  const day = await holiday()
+  const has = async (which) => (await openDays(token)).flat().includes(which)
+  assert.equal(await has(day), false)
+  await setUp(PAT, { open: `{${day}}` })
+  assert.equal(await has(day), true)
+  await setUp(PAT, { open: `{${day}}`, off: `{${day}}` }) // a day off always wins
+  assert.equal(await has(day), false)
+})
+
+test('a state holiday closes the day only in that state', async () => {
+  const day = plus(await today(), 20)
+  await clearHolidays()
+  await db.query(`insert into public.holidays values ($1, 'CA', 'Test Day')`, [day])
+  const { token } = await approved()
+  await setUp(PAT, { region: 'CA' })
+  assert.ok(!(await openDays(token)).flat().includes(day))
+  await setUp(PAT, { region: 'TX' })
+  assert.ok((await openDays(token)).flat().includes(day))
+})
+
+test('booking needs an approved quote, the right code and booking turned on', async () => {
+  await setUp(PAT)
+  const job = await addJob()
+  const waiting = await send(PAT, job)
+  assert.deepEqual(await openDays(waiting.token), [])
+  const day = plus(await today(), 9)
+  assert.equal(await book(waiting, day), 'not_found')
+  assert.equal(await book({ token: 'nope', code: '123456' }, day), 'not_found')
+  const quote = await approved()
+  assert.equal(await book({ ...quote, code: wrong(quote.code) }, day), 'wrong_code')
+  assert.equal(await book({ ...quote, code: null }, day), 'wrong_code')
+  await setUp(PAT, { on: false })
+  assert.deepEqual(await openDays(quote.token), [])
+  assert.equal(await book(quote, day), 'off')
+  for (let i = 0; i < 3; i++) await book({ ...quote, code: wrong(quote.code) }, day)
+  await setUp(PAT)
+  assert.equal(await book(quote, day), 'locked')
+  assert.equal(await move(PAT, quote.quote_id, (await openDays(quote.token))[0][0]), true) // the painter still can
+})
+
+test('the painter can move or clear a booking, and a failed move keeps the old day', async () => {
+  await clearHolidays()
+  await setUp(PAT)
+  const [one, two] = [await approved(PAT, 2), await approved()]
+  const days = (await openDays(one.token)).map(([day]) => day)
+  await book(one, days[0])
+  await book(two, days[10])
+  assert.equal(await move(PAT, one.quote_id, days[10]), false)
+  assert.deepEqual((await view(one.token)).booked_days, [days[0], days[1]])
+  assert.equal(await move(PAT, one.quote_id, days[1]), true) // may overlap its own old days
+  assert.deepEqual((await view(one.token)).booked_days, [days[1], days[2]])
+  assert.equal(await move(PAT, one.quote_id, null), true)
+  assert.deepEqual((await view(one.token)).booked_days, [])
+})
+
+test('nobody else can see or change a painter’s schedule', async () => {
+  await setUp(PAT)
+  const quote = await approved()
+  const day = (await openDays(quote.token))[0][0]
+  await book(quote, day)
+  assert.equal((await as(LEE, 'select * from public.booked_days')).length, 0)
+  await assert.rejects(move(LEE, quote.quote_id, null), /not found/)
+  await assert.rejects(as(LEE, 'select public.my_open_days($1)', [quote.quote_id]), /not found/)
+  await assert.rejects(move(null, quote.quote_id, null), /permission denied/)
+  for (const sql of ['delete from public.booked_days', 'update public.booked_days set day = day + 1',
+    `insert into public.holidays values (current_date, 'US', 'x')`, 'update public.quotes set work_days = 1',
+    'select public.open_starts(null)', 'select public.take_days(null, null)', 'select public.starts_json(null)']) {
+    await assert.rejects(as(PAT, sql), /permission denied/, sql)
+    await assert.rejects(as(null, sql), /permission denied/, sql)
+  }
+})
+
+test('schedule settings that make no sense are refused', async () => {
+  await assert.rejects(setUp(PAT, { region: null }), /check constraint/)
+  await assert.rejects(setUp(PAT, { region: 'ZZ' }), /foreign key/)
+  await assert.rejects(setUp(PAT, { workdays: '{7}' }), /check constraint/)
+  await assert.rejects(setUp(PAT, { off: '{NULL}' }), /check constraint/)
+  const job = await addJob()
+  for (const days of [0, 31, null]) {
+    await assert.rejects(as(PAT, 'select * from public.send_quote($1, $2, 58500, 5850, 30, $3)', [job, JSON.stringify(WORK), days]), /1 to 30/)
+  }
+  await setUp(PAT, { workdays: '{}' })
+  assert.deepEqual(await openDays((await approved()).token), [])
 })

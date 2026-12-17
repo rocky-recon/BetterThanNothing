@@ -55,10 +55,26 @@ export async function deleteJob(id) {
 }
 
 export const getQuote = async (jobId) => unwrap(await supabase.from('quotes')
-  .select('id, total_cents, sent_at, good_until, approved_at, approved_name, wrong_codes')
+  .select('id, total_cents, sent_at, good_until, approved_at, approved_name, wrong_codes, work_days')
   .eq('job_id', jobId).is('cancelled_at', null).maybeSingle())
-export const sendQuote = async (jobId, { work, totalCents, depositCents, validDays }) =>
+export const sendQuote = async (jobId, { work, totalCents, depositCents, validDays, workDays }) =>
   unwrap(await supabase.rpc('send_quote', {
     p_job: jobId, p_work: work, p_total_cents: totalCents, p_deposit_cents: depositCents, p_valid_days: validDays,
+    p_work_days: workDays,
   }).single())
 export const cancelQuote = async (id) => unwrap(await supabase.rpc('cancel_quote', { p_quote: id }))
+
+export const getRegions = async () => unwrap(await supabase.from('regions').select('code, name').order('name'))
+/** Holidays everyone has plus the state's own, one row per day. */
+export async function getHolidays(region, from, to) {
+  const rows = unwrap(await supabase.from('holidays').select('day, name').in('region', ['US', region])
+    .gte('day', from).lte('day', to).order('day'))
+  const byDay = new Map()
+  for (const { day, name } of rows) byDay.set(day, byDay.has(day) ? `${byDay.get(day)} and ${name}` : name)
+  return [...byDay].map(([day, name]) => ({ day, name }))
+}
+/** For each day this job could start, all the days it would take. */
+export const myOpenDays = async (quoteId) => unwrap(await supabase.rpc('my_open_days', { p_quote: quoteId }))
+/** False if the day was taken. A null day clears the booking. */
+export const setStartDay = async (quoteId, day) =>
+  unwrap(await supabase.rpc('set_start_day', { p_quote: quoteId, p_day: day }))

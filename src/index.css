@@ -73,11 +73,12 @@ main { padding-block: 1.5rem 7rem; }
 .lead { color: var(--soft); margin-top: -0.5rem; }
 .card { background: var(--card); border: 1px solid var(--rule); border-radius: 10px; padding: 1.1rem; display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.9rem; }
 .card + .card { margin-top: 1rem; }
+:root[data-text='xlarge'] .card { padding-inline: 0.75rem; }
 main > .card + .card { margin-top: 0; }
 .card-head { display: flex; justify-content: space-between; align-items: center; gap: 1rem; }
 .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 8.25rem), 1fr)); gap: 0.9rem; align-items: end; }
 
-.field { display: grid; gap: 0.3rem; }
+.field { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.3rem; }
 label, legend { font-weight: 600; }
 legend { padding: 0; }
 .unit, .hint, .detail { color: var(--soft); font-weight: 400; }
@@ -93,7 +94,10 @@ summary { font-weight: 700; min-height: 44px; padding-block: 0.6rem; cursor: poi
 details.card { display: block; padding-block: 0.4rem; }
 fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
 .checks { display: flex; flex-wrap: wrap; gap: 0 1.5rem; }
-.check { display: flex; align-items: center; gap: 0.6rem; min-height: 44px; }
+.check { display: flex; align-items: center; gap: 0.6rem; min-height: 44px; min-width: 0; }
+.check > span { min-width: 0; overflow-wrap: anywhere; }
+.check .hint { display: block; }
+details .check { font-weight: 400; padding-block: 0.3rem; }
 input:is([type='checkbox'], [type='radio']) { width: 1.5rem; height: 1.5rem; flex: none; margin: 0; accent-color: var(--tape); }
 
 .button, .quiet { font: inherit; font-weight: 700; min-height: 48px; cursor: pointer; border-radius: 6px; }
@@ -120,6 +124,19 @@ a.quiet { display: inline-flex; align-items: center; }
 .jobs strong { font-size: 1.125rem; }
 .jobs .status { color: var(--soft); font-weight: 600; }
 .jobs .approved { color: var(--tape); }
+
+.days { display: grid; gap: 0.5rem; }
+.days legend { margin-bottom: 0.5rem; }
+.days label { display: flex; align-items: center; gap: 0.75rem; min-height: 52px; padding: 0.5rem 0.75rem; font-weight: 400; border: 1px solid var(--line); border-radius: 6px; cursor: pointer; }
+.days label:has(:checked) { outline: 2px solid var(--tape); outline-offset: -1px; }
+.days label > span { min-width: 0; overflow-wrap: anywhere; }
+:root[data-text='xlarge'] .days label { gap: 0.4rem; padding-inline: 0.4rem; }
+.days .hint { display: block; }
+.booked { font-size: 1.25rem; }
+.bookings, .plain { list-style: none; padding: 0; }
+.bookings li { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.5rem; padding-block: 0.9rem; border-top: 1px solid var(--rule); overflow-wrap: anywhere; }
+.bookings li:first-child { border-top: 0; padding-top: 0; }
+.plain li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 1rem; border-top: 1px solid var(--rule); }
 
 .total-bar { position: fixed; inset: auto 0 0; background: var(--card); border-top: 1px solid var(--rule); padding-block: 0.6rem calc(0.6rem + env(safe-area-inset-bottom)); }
 .total-bar .wrap { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }

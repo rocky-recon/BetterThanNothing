@@ -2,7 +2,7 @@ export default function Home({ signedIn, ratesAreMine }) {
   return (
     <>
       <h1 tabIndex={-1}>Painting quotes without the paperwork</h1>
-      <p className="lead">Measure the rooms, get a price, and send a quote your customer can approve from their phone.</p>
+      <p className="lead">Measure the rooms, get a price, and send a quote. Your customer approves it and picks a start day from their phone.</p>
 
       <section className="card">
         <h2>I’m a contractor</h2>
@@ -24,7 +24,7 @@ export default function Home({ signedIn, ratesAreMine }) {
 
       <section className="notice">
         <h2>We’re still building</h2>
-        <p>Picking a day and paying the deposit online are next. For now, your contractor will set those up with you.</p>
+        <p>Paying the deposit online is next. For now, your contractor will arrange it with you.</p>
       </section>
     </>
   )

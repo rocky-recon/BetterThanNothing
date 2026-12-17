@@ -21,6 +21,7 @@ export const CUSTOMER_FIELDS = {
   address: { label: 'Job address', max: 160 },
 }
 export const NOTES_MAX = 600
+export const MAX_DAYS_OFF = 366
 export const HOME_AGES = { '': 'Choose one', after: '1978 or later', before: 'Before 1978', unsure: 'Not sure' }
 
 const text = (value, max, fallback = '') => (typeof value === 'string' ? value.slice(0, max) : fallback)
@@ -29,8 +30,21 @@ const pick = (fields, saved) =>
   Object.fromEntries(Object.entries(fields).map(([key, f]) => [key, text(object(saved)[key], f.max)]))
 const oneOf = (options, value, fallback) => (Object.hasOwn(options, value) ? value : fallback)
 
+const days = (list) => [...new Set((Array.isArray(list) ? list : [])
+  .filter((day) => typeof day === 'string' && /^\d{4}-\d\d-\d\d/.test(day))
+  .map((day) => day.slice(0, 10)))].sort().slice(-MAX_DAYS_OFF)
+/** Weekday 0 is Sunday. `daysOpen` lists the holidays this person works. */
+function cleanSchedule(saved) {
+  const { on, region, workdays, daysOff, daysOpen } = object(saved)
+  const place = typeof region === 'string' && /^[A-Z]{2}$/.test(region) ? region : ''
+  return {
+    on: on === true && place !== '', region: place, daysOff: days(daysOff), daysOpen: days(daysOpen),
+    workdays: Array.isArray(workdays) ? [0, 1, 2, 3, 4, 5, 6].filter((n) => workdays.includes(n)) : [1, 2, 3, 4, 5],
+  }
+}
+
 export function cleanSetup(saved) {
-  const { business, rates, ratesAreMine } = object(saved)
+  const { business, rates, ratesAreMine, schedule } = object(saved)
   const samples = sampleRates()
   return {
     business: pick(BUSINESS_FIELDS, business),
@@ -38,6 +52,7 @@ export function cleanSetup(saved) {
       Object.keys(RATE_FIELDS).map((key) => [key, text(object(rates)[key], 12, samples[key])]),
     ),
     ratesAreMine: ratesAreMine === true,
+    schedule: cleanSchedule(schedule),
   }
 }
 

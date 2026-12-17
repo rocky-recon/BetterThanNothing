@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
+import BookDay from '../components/BookDay.jsx'
 import Display from '../components/Display.jsx'
 import { TextField } from '../components/Field.jsx'
 import Paper from '../components/Paper.jsx'
 import SkipLink from '../components/SkipLink.jsx'
+import { saveCalendar } from '../lib/calendar.js'
 import { approveQuote, viewQuote } from '../lib/customer-api.js'
-import { longDate, readDay } from '../lib/dates.js'
+import { dayList, longDate, readDay } from '../lib/dates.js'
 import { formatCents } from '../lib/numbers.js'
 
 const OFFLINE = 'That didn’t go through. Check your connection and try again.'
@@ -30,7 +32,7 @@ function Approve({ token, quote, onDone }) {
     try {
       const result = await approveQuote(token, digits, name)
       if (result === 'wrong_code') setProblem(`That code isn’t right. Check it with ${maker}. After 5 wrong tries this quote locks.`)
-      else await onDone()
+      else await onDone(digits)
     } catch {
       setProblem(OFFLINE)
     }
@@ -41,7 +43,7 @@ function Approve({ token, quote, onDone }) {
       <h2>Ready to go ahead?</h2>
       <p>
         Approving tells {maker} you want this work for {formatCents(quote.total_cents)}. You won’t be charged
-        now, and this isn’t a contract.
+        now, and this isn’t a contract.{quote.can_book && ' Next, you’ll pick your start day.'}
       </p>
       <TextField field={{ label: 'Your name', max: 80, autoComplete: 'name' }} value={name} onChange={setName} />
       <TextField
@@ -57,8 +59,11 @@ function Approve({ token, quote, onDone }) {
 export default function CustomerQuote({ token }) {
   const [quote, setQuote] = useState(null)
   const [failed, setFailed] = useState(false)
+  const [code, setCode] = useState('') // only in memory, never saved
   const main = useRef(null)
   const status = quote?.status
+  const booked = quote?.booked_days ?? []
+  const isBooked = booked.length > 0
 
   const load = async () => {
     try {
@@ -76,7 +81,7 @@ export default function CustomerQuote({ token }) {
   useEffect(() => {
     document.title = 'Your painting quote'
     main.current?.querySelector('h1')?.focus()
-  }, [status, failed])
+  }, [status, failed, isBooked])
 
   const callMaker = quote?.business_name && (
     <p>Please contact <strong>{quote.business_name}</strong>{quote.contact && `: ${quote.contact}`}</p>
@@ -108,13 +113,25 @@ export default function CustomerQuote({ token }) {
         )}
         {!failed && status === 'approved' && (
           <section className="card good no-print">
-            <h1 tabIndex={-1}>You’re all set</h1>
+            <h1 tabIndex={-1}>{isBooked ? 'You’re booked' : quote.can_book ? 'Approved. Now pick a day' : 'You’re all set'}</h1>
+            {isBooked && <p className="booked"><strong>{dayList(booked)}</strong></p>}
             <p>
-              {quote.approved_name} approved this quote on {longDate(new Date(quote.approved_at))}. {quote.business_name} will
-              contact you to pick a day{quote.deposit_cents > 0 && ' and arrange the deposit'}.
+              {quote.approved_name} approved this quote on {longDate(new Date(quote.approved_at))}.{' '}
+              {(isBooked || quote.can_book)
+                ? quote.deposit_cents > 0 && `${quote.business_name} will contact you about the deposit.`
+                : `${quote.business_name} will contact you to pick a day${quote.deposit_cents > 0 ? ' and arrange the deposit' : ''}.`}
             </p>
-            {quote.contact && <p>Questions? {quote.contact}</p>}
+            {isBooked && (
+              <button
+                type="button" className="button secondary"
+                onClick={() => saveCalendar({ id: 'painting', days: booked, title: `Painting by ${quote.business_name}`, place: quote.customer_address })}
+              >Add to my calendar</button>
+            )}
+            {quote.contact && <p>{isBooked ? 'Need a different day?' : 'Questions?'} {quote.contact}</p>}
           </section>
+        )}
+        {!failed && status === 'approved' && !isBooked && quote.can_book && (
+          <BookDay token={token} quote={quote} knownCode={code} onDone={load} />
         )}
         {!failed && status === 'open' && (
           <div className="stack no-print">
@@ -130,7 +147,7 @@ export default function CustomerQuote({ token }) {
             totalCents={quote.total_cents} depositCents={quote.deposit_cents}
           />
         )}
-        {!failed && status === 'open' && <Approve token={token} quote={quote} onDone={load} />}
+        {!failed && status === 'open' && <Approve token={token} quote={quote} onDone={(used) => { setCode(used); return load() }} />}
         {!failed && readable && (
           <button type="button" className="quiet no-print" onClick={() => window.print()}>Print or save a copy</button>
         )}
