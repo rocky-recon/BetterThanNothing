@@ -7,6 +7,7 @@ estimate or save it as a PDF. Built with React and Vite. Interior painting is th
 1. **My rates:** five main numbers first, with the rest under More settings. The app starts with made-up sample
    rates and stamps every estimate "sample only" until the painter confirms their own.
 2. **Job:** room sizes, doors, windows, coats, surfaces and condition.
+   Or pick "Type it myself" and write the work and the price in your own words, for any kind of job.
 3. **Estimate:** what the customer gets: the work, the total, the deposit and the date it's good until.
 4. **Schedule:** the contractor sets their state, working days and days off. Once a quote is approved, the customer picks
    a start day from what's open.

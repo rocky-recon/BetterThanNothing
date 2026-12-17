@@ -1,7 +1,10 @@
 import { useEffect, useId, useRef } from 'react'
+import ChooseKind from '../components/ChooseKind.jsx'
 import { NumberField, SelectField, TextField } from '../components/Field.jsx'
 import { CONDITIONS, ROOM_FIELDS, SURFACES, newRoom, roomTitle } from '../lib/painting.js'
 import { CUSTOMER_FIELDS, HOME_AGES, MAX_ROOMS, NOTES_MAX } from '../lib/storage.js'
+import { savedWhere } from '../lib/typed.js'
+import TypedJob from './TypedJob.jsx'
 
 function Room({ room, index, onChange, onRemove }) {
   const title = roomTitle(room, index)
@@ -40,7 +43,7 @@ function Room({ room, index, onChange, onRemove }) {
   )
 }
 
-export default function Job({ job, setJob, signedIn, onClear }) {
+function RoomsJob({ job, setJob, signedIn, onClear }) {
   const notesId = useId()
   const roomList = useRef(null)
   const addButton = useRef(null)
@@ -68,7 +71,6 @@ export default function Job({ job, setJob, signedIn, onClear }) {
 
   return (
     <>
-      <h1 tabIndex={-1}>Measure the job</h1>
       <p className="lead">Interior painting. Use decimals for inches: 12 ft 6 in is 12.5.</p>
 
       <div ref={roomList}>
@@ -112,13 +114,24 @@ export default function Job({ job, setJob, signedIn, onClear }) {
             onChange={(e) => change({ notes: e.target.value })}
           />
         </div>
-        <p className="hint">{signedIn
-            ? 'This job saves to your account as you type.'
-            : 'This job stays on this device and clears when you close this tab. Sign in to keep your jobs.'}</p>
+        <p className="hint">{savedWhere(signedIn)}</p>
       </section>
 
       <a className="button secondary wide" href="#costs">See my costs (private)</a>
       <button type="button" className="quiet" onClick={onClear}>{signedIn ? 'Delete this job' : 'Clear and start a new job'}</button>
+    </>
+  )
+}
+
+export default function Job(props) {
+  const { job, setJob } = props
+  const typed = job.kind === 'typed'
+  // The choice stays put when the form under it changes, so keyboard users don't lose their place.
+  return (
+    <>
+      <h1 tabIndex={-1}>{typed ? 'Write your estimate' : 'Measure the job'}</h1>
+      <ChooseKind job={job} setJob={setJob} />
+      {typed ? <TypedJob {...props} /> : <RoomsJob {...props} />}
     </>
   )
 }

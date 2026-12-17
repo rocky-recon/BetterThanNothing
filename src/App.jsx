@@ -8,6 +8,7 @@ import { workLines } from './lib/estimate.js'
 import { formatCents } from './lib/numbers.js'
 import { priceJob } from './lib/painting.js'
 import { hasContent, isNewAccount, rowToJob, rowToSetup } from './lib/records.js'
+import { priceTyped } from './lib/typed.js'
 import { createSaver } from './lib/saver.js'
 import {
   cleanJob, loadJob, loadOpenJob, loadSetup, saveJob, saveOpenJob, saveSetup, storageWorks,
@@ -53,7 +54,10 @@ export default function App() {
   const main = useRef(null)
   const firstPage = useRef(page)
   const latest = useRef({ job, setup }) // so quick edits in a row never build on an old copy
-  const price = useMemo(() => priceJob(job.rooms, setup.rates), [job.rooms, setup.rates])
+  const price = useMemo(
+    () => (job.kind === 'typed' ? priceTyped(job, setup.rates) : priceJob(job.rooms, setup.rates)),
+    [job, setup.rates],
+  )
   const signedIn = account === 'in'
 
   const showJob = (next) => { latest.current.job = next; setJobState(next) }
@@ -134,6 +138,8 @@ export default function App() {
   if (signedIn && (page === 'signin' || (NEEDS_JOB.includes(page) && !jobId))) view = 'jobs'
   if (!signedIn && (page === 'jobs' || page === 'schedule')) view = 'signin'
 
+  if (view === 'costs' && price.typed) view = 'job' // there's nothing worked out to show
+
   // On a page change, start at the top and tell screen readers where they are.
   useEffect(() => {
     document.title = `${PAGES[view]} | Better Than Nothing`
@@ -193,7 +199,7 @@ export default function App() {
 
   const signedInMenu = jobId ? ['jobs', 'job', 'estimate', 'schedule', 'rates'] : ['jobs', 'schedule', 'rates']
   const menu = signedIn ? signedInMenu : ['rates', 'job', 'estimate']
-  const noTotal = price.rateProblems?.length ? 'Check your rates' : 'Add measurements'
+  const noTotal = price.rateProblems?.length ? 'Check your rates' : price.typed ? 'Not finished yet' : 'Add measurements'
 
   return (
     <>
@@ -229,7 +235,7 @@ export default function App() {
                 This browser isn’t saving your work. It will be lost if you close or reload this page.
               </p>
             )}
-            {!setup.ratesAreMine && NEEDS_JOB.includes(view) && (
+            {!setup.ratesAreMine && !price.typed && NEEDS_JOB.includes(view) && (
               <p className="notice no-print">
                 These prices use sample rates, not yours. <a href="#rates">Enter your rates</a>
               </p>
@@ -242,7 +248,7 @@ export default function App() {
                 unsavedJob={unsavedJob} onKeep={keepUnsaved} onDiscard={dropUnsaved}
               />
             )}
-            {view === 'job' && <Job key={jobId} job={job} setJob={editJob} signedIn={signedIn} onClear={clearJob} />}
+            {view === 'job' && <Job key={jobId} job={job} setJob={editJob} price={price} signedIn={signedIn} onClear={clearJob} />}
             {view === 'costs' && <Costs price={price} />}
             {view === 'estimate' && (
               <Estimate job={job} setup={setup} price={price}>

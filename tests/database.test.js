@@ -372,3 +372,38 @@ test('schedule settings that make no sense are refused', async () => {
   await setUp(PAT, { workdays: '{}' })
   assert.deepEqual(await openDays((await approved()).token), [])
 })
+
+// ---------------------------------------------------------------- Typed estimates
+
+const addTyped = async (work = ' Swap the panel\nHaul away the old one\n', who = PAT) => (await as(who,
+  `insert into public.jobs (customer_name, notes, kind, typed_work, typed_price) values ('Sam', 'Old note', 'typed', $1, '585') returning id`,
+  [work]))[0].id
+
+test('a typed estimate sends the saved words, whatever the request says', async () => {
+  const { token, code } = await send(PAT, await addTyped(), { work: [{ title: 'Fake', work: 'Fake', size: '' }] })
+  const quote = await view(token)
+  assert.deepEqual(quote.work, [{ title: '', work: 'Swap the panel\nHaul away the old one', size: '' }])
+  assert.equal(quote.notes, '') // written for the measured form, so never sent unseen
+  assert.equal(await approve(token, code), 'approved')
+})
+
+test('a typed estimate needs words and a business name, but not painting rates', async () => {
+  await as(PAT, 'update public.contractors set rates_are_mine = false')
+  assert.ok((await send(PAT, await addTyped())).token)
+  await assert.rejects(send(PAT, await addJob()), /your own rates/)
+  await assert.rejects(send(PAT, await addTyped(' \n\t ')), /Describe the work/)
+  await assert.rejects(send(PAT, await addTyped(), { total: 1000, deposit: 101 }), /check constraint/)
+  await as(PAT, `update public.contractors set business_name = ''`)
+  await assert.rejects(send(PAT, await addTyped()), /business name/)
+})
+
+test('typed estimates stay private, sized and of a known kind', async () => {
+  const job = await addTyped()
+  assert.equal((await as(LEE, 'select typed_work from public.jobs')).length, 0)
+  assert.equal((await as(LEE, `update public.jobs set typed_price = '1' returning id`)).length, 0)
+  await assert.rejects(send(LEE, job), /Job not found/)
+  await assert.rejects(send(null, job), /permission denied/)
+  await assert.rejects(as(null, 'select typed_work from public.jobs'), /permission denied/)
+  await assert.rejects(addTyped('x'.repeat(4001)), /check constraint/)
+  await assert.rejects(as(PAT, `update public.jobs set kind = 'other'`), /check constraint/)
+})

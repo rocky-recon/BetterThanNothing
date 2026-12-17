@@ -7,6 +7,7 @@ import SkipLink from '../components/SkipLink.jsx'
 import { saveCalendar } from '../lib/calendar.js'
 import { approveQuote, viewQuote } from '../lib/customer-api.js'
 import { dayList, longDate, readDay } from '../lib/dates.js'
+import { isTyped } from '../lib/estimate.js'
 import { formatCents } from '../lib/numbers.js'
 
 const OFFLINE = 'That didn’t go through. Check your connection and try again.'
@@ -79,7 +80,7 @@ export default function CustomerQuote({ token }) {
     return () => { current = false }
   }, [token])
   useEffect(() => {
-    document.title = 'Your painting quote'
+    document.title = 'Your quote'
     main.current?.querySelector('h1')?.focus()
   }, [status, failed, isBooked])
 
@@ -124,7 +125,7 @@ export default function CustomerQuote({ token }) {
             {isBooked && (
               <button
                 type="button" className="button secondary"
-                onClick={() => saveCalendar({ id: 'painting', days: booked, title: `Painting by ${quote.business_name}`, place: quote.customer_address })}
+                onClick={() => saveCalendar({ id: 'painting', days: booked, title: `${isTyped(quote.work) ? 'Work' : 'Painting'} by ${quote.business_name}`, place: quote.customer_address })}
               >Add to my calendar</button>
             )}
             {quote.contact && <p>{isBooked ? 'Need a different day?' : 'Questions?'} {quote.contact}</p>}

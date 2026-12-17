@@ -3,6 +3,8 @@ import { PREP_WORK, SURFACES } from './painting.js'
 
 // Turns a priced job into what the customer reads. No costs, rates or profit belong here.
 export function workLines(price) {
+  // A line with no title tells the estimate these are the contractor's own words.
+  if (price.typed) return [{ title: '', work: price.work, size: '' }]
   return price.rooms.map((room) => {
     const surfaces = Object.keys(SURFACES).filter((key) => room.size[key] > 0).map((key) => SURFACES[key].toLowerCase())
     const coats = `${room.coats} ${room.coats === 1 ? 'coat' : 'coats'}`
@@ -17,3 +19,4 @@ export function workLines(price) {
     }
   })
 }
+export const isTyped = (lines) => lines.length === 1 && lines[0].title === ''

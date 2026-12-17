@@ -28,11 +28,11 @@ export default function Estimate({ job, setup, price, children }) {
         <p className="hint">To get a PDF, choose “Save as PDF” in the print window.</p>
       </div>
       <Paper
-        sample={!ratesAreMine} business={business.name.trim() || 'Your business name'}
+        sample={!ratesAreMine && !price.typed} business={business.name.trim() || 'Your business name'}
         contact={business.contact.trim()} license={business.license.trim()}
         date={today} goodUntil={addDays(today, price.validDays)}
         customer={customer.name.trim()} address={customer.address.trim()}
-        lines={workLines(price)} notes={job.notes.trim()}
+        lines={workLines(price)} notes={price.typed ? '' : job.notes.trim()}
         totalCents={price.totalCents} depositCents={price.depositCents}
       />
     </>

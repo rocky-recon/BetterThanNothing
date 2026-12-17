@@ -159,7 +159,7 @@ a.quiet { display: inline-flex; align-items: center; }
 .work { list-style: none; padding: 0; margin-bottom: 0.75rem; }
 .work li { padding-block: 0.6rem; border-bottom: 1px solid #d3dae3; break-inside: avoid; }
 .work span { display: block; }
-.notes { white-space: pre-wrap; }
+.notes { white-space: pre-wrap; overflow-wrap: anywhere; }
 .paper-total { break-inside: avoid; }
 .paper-total p { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; font-variant-numeric: tabular-nums; }
 /* Whole words only, and a big total drops to its own line instead of squeezing its label. */

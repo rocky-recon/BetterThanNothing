@@ -1,3 +1,4 @@
+import { TYPED_WORK_MAX } from './typed.js'
 import { CONDITIONS, RATE_FIELDS, ROOM_FIELDS, SURFACES, newRoom, sampleRates } from './painting.js'
 
 // Two separate places, on purpose:
@@ -21,6 +22,7 @@ export const CUSTOMER_FIELDS = {
   address: { label: 'Job address', max: 160 },
 }
 export const NOTES_MAX = 600
+export const JOB_KINDS = { rooms: 'Measure the rooms', typed: 'Type it myself' }
 export const MAX_DAYS_OFF = 366
 export const HOME_AGES = { '': 'Choose one', after: '1978 or later', before: 'Before 1978', unsure: 'Not sure' }
 
@@ -57,10 +59,13 @@ export function cleanSetup(saved) {
 }
 
 export function cleanJob(saved) {
-  const { customer, homeAge, notes, rooms } = object(saved)
+  const { customer, homeAge, notes, rooms, kind, typedWork, typedPrice } = object(saved)
   const list = Array.isArray(rooms) ? rooms.slice(0, MAX_ROOMS) : [{}]
   return {
     customer: pick(CUSTOMER_FIELDS, customer),
+    kind: oneOf(JOB_KINDS, kind, 'rooms'),
+    typedWork: text(typedWork, TYPED_WORK_MAX),
+    typedPrice: text(typedPrice, 12),
     homeAge: oneOf(HOME_AGES, homeAge, ''),
     notes: text(notes, NOTES_MAX),
     rooms: list.map((item, i) => {

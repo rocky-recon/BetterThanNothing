@@ -5,10 +5,12 @@ import { cleanJob, cleanSetup } from './storage.js'
 export const jobToRow = (job) => ({
   customer_name: job.customer.name, customer_address: job.customer.address,
   home_age: job.homeAge, notes: job.notes, rooms: job.rooms,
+  kind: job.kind, typed_work: job.typedWork, typed_price: job.typedPrice,
 })
 export const rowToJob = (row) => cleanJob({
   customer: { name: row.customer_name, address: row.customer_address },
   homeAge: row.home_age, notes: row.notes, rooms: row.rooms,
+  kind: row.kind, typedWork: row.typed_work, typedPrice: row.typed_price,
 })
 export const setupToRow = (setup) => ({
   business_name: setup.business.name, contact: setup.business.contact, license: setup.business.license,
@@ -25,4 +27,5 @@ export const rowToSetup = (row) => cleanSetup({
 })
 export const isNewAccount = (row) => Object.keys(row.rates).length === 0
 export const hasContent = (job) =>
-  Boolean(job.customer.name || job.customer.address || job.notes || job.rooms.some((r) => r.name || r.length || r.width))
+  Boolean(job.customer.name || job.customer.address || job.notes || job.typedWork || job.typedPrice
+    || job.rooms.some((r) => r.name || r.length || r.width))

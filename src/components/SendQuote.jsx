@@ -30,6 +30,7 @@ export default function SendQuote({ jobId, setup, job, hours, sent, onSend }) {
   const [problem, setProblem] = useState('')
   const [busy, setBusy] = useState(false)
   const [typedDays, setTypedDays] = useState(null) // null until the painter changes our guess
+  const typed = job.kind === 'typed'
   const guess = Math.min(30, Math.max(1, Math.ceil(hours / 8)))
   const days = typedDays ?? String(quote?.work_days ?? guess)
   useEffect(() => {
@@ -72,13 +73,13 @@ export default function SendQuote({ jobId, setup, job, hours, sent, onSend }) {
   }
 
   const missing = [
-    !setup.ratesAreMine && ['#rates', 'Confirm your rates'],
+    !typed && !setup.ratesAreMine && ['#rates', 'Confirm your rates'],
     !setup.business.name.trim() && ['#rates', 'Add your business name'],
     !job.customer.name.trim() && ['#job', 'Add the customer’s name'],
   ].filter(Boolean)
   const ready = quote !== undefined && missing.length === 0
   const link = sent && `${window.location.origin}${window.location.pathname}#q/${sent.token}`
-  const message = sent && `Here’s your painting quote from ${setup.business.name.trim()}: ${link}`
+  const message = sent && `Here’s your ${typed ? '' : 'painting '}quote from ${setup.business.name.trim()}: ${link}`
   const showLink = sent && quote && sent.quote_id === quote.id
 
   return (
@@ -124,7 +125,7 @@ export default function SendQuote({ jobId, setup, job, hours, sent, onSend }) {
         <>
           <NumberField field={WORK_DAYS} value={days} onChange={setTypedDays} />
           <p className="hint">
-            This job has {formatNumber(hours)} hours of work, so one person at 8 hours a day needs {guess} {guess === 1 ? 'day' : 'days'}.{' '}
+            {!typed && `This job has ${formatNumber(hours)} hours of work, so one person at 8 hours a day needs ${guess} ${guess === 1 ? 'day' : 'days'}. `}
             {setup.schedule.on
               ? 'Your customer picks the start day after they approve.'
               : <>Want customers to pick their own start day? <a href="#schedule">Set up your schedule</a></>}
