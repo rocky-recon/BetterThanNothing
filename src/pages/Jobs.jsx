@@ -2,10 +2,8 @@ import { useEffect, useState } from 'react'
 import { listJobs } from '../lib/api.js'
 import { shortDate } from '../lib/dates.js'
 import { formatCents } from '../lib/numbers.js'
+import { STATUS } from '../lib/status.js'
 
-const STATUS = {
-  draft: 'Draft', sent: 'Waiting for approval', approved: 'Approved', expired: 'Expired', locked: 'Locked: too many wrong codes',
-}
 
 export default function Jobs({ onOpen, onNew, unsavedJob, onKeep, onDiscard, onSignOut }) {
   const [jobs, setJobs] = useState(null)
@@ -59,6 +57,7 @@ export default function Jobs({ onOpen, onNew, unsavedJob, onKeep, onDiscard, onS
           ))}
         </ul>
       )}
+      {jobs?.length > 0 && <a href="#records">See everything saved about your jobs</a>}
       <button type="button" className="quiet" onClick={onSignOut}>Sign out</button>
     </>
   )

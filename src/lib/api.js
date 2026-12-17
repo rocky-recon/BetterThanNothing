@@ -53,6 +53,8 @@ export async function saveSetupRow(setup) {
   const id = (await supabase.auth.getSession()).data.session?.user.id
   mustChangeOne(unwrap(await supabase.from('contractors').update(setupToRow(setup)).eq('id', id).select('id')))
 }
+export const listRecords = async () =>
+  unwrap(await supabase.from('my_records').select('*').order('updated_at', { ascending: false }).limit(200))
 export const listJobs = async () =>
   unwrap(await supabase.from('job_list').select('*').order('updated_at', { ascending: false }).limit(200))
 const JOB_COLUMNS = 'customer_name, street, city, state, zip, home_age, notes, rooms, kind, typed_work, typed_price'

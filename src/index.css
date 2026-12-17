@@ -119,6 +119,11 @@ a.quiet { display: inline-flex; align-items: center; }
 .link { overflow-wrap: anywhere; user-select: all; font-size: 0.9375rem; margin-block: 0.25rem 0.6rem; }
 .code { font-size: min(2.25rem, 11vw); font-weight: 800; letter-spacing: 0.1em; word-spacing: 0; font-variant-numeric: tabular-nums; user-select: all; }
 .card h3 { font-size: 1.0625rem; }
+.records { list-style: none; padding: 0; display: grid; gap: 1rem; }
+.record { display: grid; gap: 0.6rem; overflow-wrap: anywhere; }
+.record dt { font-weight: 700; }
+.record dd { margin: 0; white-space: pre-line; }
+.record ul { margin: 0; padding-left: 1.2rem; list-style: disc; white-space: normal; }
 .jobs { list-style: none; padding: 0; display: grid; gap: 0.75rem; }
 .jobs button { width: 100%; display: grid; gap: 0.15rem; text-align: left; font: inherit; color: inherit; cursor: pointer; background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 0.9rem 1.1rem; overflow-wrap: anywhere; }
 .jobs strong { font-size: 1.125rem; }

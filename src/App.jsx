@@ -19,12 +19,13 @@ import Home from './pages/Home.jsx'
 import Job from './pages/Job.jsx'
 import Jobs from './pages/Jobs.jsx'
 import Rates from './pages/Rates.jsx'
+import Records from './pages/Records.jsx'
 import Schedule from './pages/Schedule.jsx'
 import SignIn from './pages/SignIn.jsx'
 
 const PAGES = {
   home: 'Home', signin: 'Sign in', jobs: 'My jobs', rates: 'My rates', job: 'Job', estimate: 'Estimate', costs: 'My costs',
-  schedule: 'Schedule',
+  schedule: 'Schedule', records: 'My records',
 }
 const NEEDS_JOB = ['job', 'estimate', 'costs']
 const NOT_ADDED = 'Your account isn’t set up as a contractor yet. Ask the person who invited you.'
@@ -136,7 +137,7 @@ export default function App() {
 
   let view = page
   if (signedIn && (page === 'signin' || (NEEDS_JOB.includes(page) && !jobId))) view = 'jobs'
-  if (!signedIn && (page === 'jobs' || page === 'schedule')) view = 'signin'
+  if (!signedIn && ['jobs', 'schedule', 'records'].includes(page)) view = 'signin'
 
   if (view === 'costs' && price.typed) view = 'job' // there's nothing worked out to show
 
@@ -248,6 +249,7 @@ export default function App() {
                 unsavedJob={unsavedJob} onKeep={keepUnsaved} onDiscard={dropUnsaved}
               />
             )}
+            {view === 'records' && <Records onOpen={openJob} />}
             {view === 'job' && <Job key={jobId} job={job} setJob={editJob} price={price} signedIn={signedIn} onClear={clearJob} />}
             {view === 'costs' && <Costs price={price} />}
             {view === 'estimate' && (
